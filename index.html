@@ -1,0 +1,3078 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Clash Of Real</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  :root {
+    --panel: rgba(16, 26, 22, 0.86);
+    --border: rgba(255, 255, 255, 0.22);
+    --gold-a: #fde047;
+    --gold-b: #d97706;
+    --elix-a: #e879f9;
+    --elix-b: #9333ea;
+    --teal: #22d3ee;
+    --text: #ffffff;
+    --muted: #dbeafe;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; background: #7dd3fc;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    color: var(--text);
+  }
+  #gameCanvas {
+    display: block; width: 100%; height: 100%;
+    touch-action: none; cursor: grab;
+  }
+  #gameCanvas:active { cursor: grabbing; }
+
+  /* Palworld-style Top Compass */
+  .compass {
+    position: fixed; top: 8px; left: 50%; transform: translateX(-50%);
+    width: 280px; max-width: 56vw; height: 24px;
+    background: linear-gradient(90deg, rgba(0,0,0,0), rgba(15,23,42,0.42), rgba(0,0,0,0));
+    overflow: hidden; pointer-events: none; z-index: 15;
+    display: flex; align-items: center; justify-content: center;
+    border-bottom: 1px solid rgba(255,255,255,0.22);
+  }
+  .compass-inner {
+    position: relative; width: 100%; height: 100%;
+    font-size: 11px; font-weight: 800; letter-spacing: 1px;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.85);
+  }
+  .compass-mark {
+    position: absolute; top: 3px; transform: translateX(-50%);
+    color: rgba(255,255,255,0.9);
+  }
+  .compass-needle {
+    position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+    width: 0; height: 0;
+    border-left: 5px solid transparent; border-right: 5px solid transparent;
+    border-top: 6px solid #fde047;
+  }
+
+  /* CoC-style Glossy Top Bars */
+  .hud-tl {
+    position: fixed; top: 10px; left: 10px; z-index: 20;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .hud-tr {
+    position: fixed; top: 10px; right: 10px; z-index: 20;
+    display: flex; flex-direction: column; align-items: flex-end; gap: 6px;
+  }
+  .row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+  .coc-bar {
+    position: relative; min-width: 138px; height: 26px;
+    background: linear-gradient(180deg, #1f2937, #0f172a);
+    border: 2px solid #0b0f14; border-radius: 7px;
+    box-shadow: 0 3px 0 rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.22);
+    overflow: hidden; display: flex; align-items: center; justify-content: flex-end;
+    padding: 0 8px 0 28px;
+  }
+  .coc-bar-fill {
+    position: absolute; left: 0; top: 0; bottom: 0; width: 50%;
+    transition: width 0.25s;
+  }
+  .coc-bar-fill.gold { background: linear-gradient(180deg, #fde047, #eab308 55%, #b45309); }
+  .coc-bar-fill.elixir { background: linear-gradient(180deg, #f0abfc, #d946ef 55%, #7e22ce); }
+  .coc-bar-text {
+    position: relative; z-index: 2; font-size: 13px; font-weight: 900;
+    text-shadow: 0 1.5px 0 #000, 0 -1px 0 #000, 1px 0 0 #000, -1px 0 0 #000;
+  }
+  .coc-bar-ico {
+    position: absolute; left: 4px; top: 50%; transform: translateY(-50%);
+    z-index: 3; font-size: 16px; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.8));
+  }
+  .coc-pill {
+    display: flex; align-items: center; gap: 6px;
+    background: linear-gradient(180deg, rgba(31,41,55,0.94), rgba(15,23,42,0.94));
+    border: 2px solid #0b0f14; border-radius: 8px;
+    padding: 4px 10px; font-size: 12px; font-weight: 800;
+    box-shadow: 0 3px 0 rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.2);
+    text-shadow: 0 1px 1px #000;
+  }
+  .coc-th {
+    background: linear-gradient(180deg, #fbbf24, #d97706 60%, #92400e);
+    border: 2px solid #fef08a; border-radius: 9px;
+    padding: 5px 11px; color: #fff; font-size: 13px; font-weight: 900;
+    cursor: pointer; display: flex; align-items: center; gap: 6px;
+    box-shadow: 0 3px 0 #78350f, 0 6px 14px rgba(0,0,0,0.35);
+    text-shadow: 0 1.5px 0 rgba(0,0,0,0.7);
+  }
+  .coc-th.maxed {
+    background: linear-gradient(180deg, #4ade80, #16a34a 60%, #14532d);
+    border-color: #bbf7d0; box-shadow: 0 3px 0 #14532d, 0 0 16px rgba(74,222,128,0.65);
+  }
+  .icon-btn {
+    width: 32px; height: 32px; border-radius: 8px;
+    background: linear-gradient(180deg, #334155, #1e293b);
+    border: 2px solid #0f172a; color: #fff; font-size: 15px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; box-shadow: 0 3px 0 rgba(0,0,0,0.45);
+  }
+  .icon-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,0.45); }
+
+  /* CoC Chunky Bottom Corner Buttons */
+  .hud-bl {
+    position: fixed; bottom: 14px; left: 14px; z-index: 20;
+    display: flex; align-items: flex-end; gap: 8px;
+  }
+  .hud-br {
+    position: fixed; bottom: 14px; right: 14px; z-index: 20;
+    display: flex; align-items: flex-end; gap: 8px;
+  }
+  .coc-btn {
+    min-width: 74px; height: 68px; border-radius: 14px;
+    border: 2.5px solid #1e1b18; color: #fff;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    cursor: pointer; font-size: 12px; font-weight: 900;
+    text-shadow: 0 1.5px 0 #000, 0 -1px 0 #000, 1px 0 0 #000, -1px 0 0 #000;
+    box-shadow: 0 4px 0 rgba(0,0,0,0.55), inset 0 2px 0 rgba(255,255,255,0.45);
+    transition: transform 0.08s;
+    padding: 0 10px;
+  }
+  .coc-btn .ico { font-size: 26px; line-height: 1; filter: drop-shadow(0 2px 1px rgba(0,0,0,0.5)); }
+  .coc-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,0.55); }
+  .coc-btn.attack { background: linear-gradient(180deg, #fb923c, #ea580c 60%, #9a3412); }
+  .coc-btn.shop { background: linear-gradient(180deg, #fef08a, #f59e0b 55%, #b45309); }
+  .coc-btn.army { background: linear-gradient(180deg, #c084fc, #9333ea 60%, #581c87); }
+  .coc-btn.defend { background: linear-gradient(180deg, #60a5fa, #2563eb 60%, #1e3a8a); }
+  .coc-btn.green { background: linear-gradient(180deg, #86efac, #22c55e 60%, #14532d); }
+  .coc-btn.mount { background: linear-gradient(180deg, #67e8f9, #0891b2 60%, #164e63); }
+
+  /* Floating 3D-projected Nameplate (Palworld style) */
+  .world-tags {
+    position: fixed; inset: 0; pointer-events: none; z-index: 12; overflow: hidden;
+  }
+  .wtag {
+    position: absolute; transform: translate(-50%, -100%);
+    background: linear-gradient(90deg, rgba(8, 22, 28, 0.85), rgba(14, 116, 144, 0.65));
+    border: 1px solid rgba(103, 232, 249, 0.55);
+    border-radius: 5px; padding: 2px 7px; font-size: 11px; font-weight: 800;
+    color: #ecfeff; white-space: nowrap;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.45);
+    display: flex; align-items: center; gap: 5px;
+  }
+  .wtag .lv {
+    background: rgba(255,255,255,0.2); padding: 0 4px; border-radius: 3px;
+    font-size: 10px; color: #fde047;
+  }
+  .wtag.bubble {
+    background: radial-gradient(circle at 35% 30%, #f5d0fe, #d946ef 65%, #7e22ce);
+    border: 2px solid #fff; border-radius: 50%; width: 28px; height: 28px;
+    padding: 0; justify-content: center; font-size: 14px;
+    box-shadow: 0 0 12px rgba(217, 70, 239, 0.75);
+  }
+  .wtag.goldbubble {
+    background: radial-gradient(circle at 35% 30%, #fef9c3, #facc15 65%, #b45309);
+    border: 2px solid #fff; border-radius: 50%; width: 28px; height: 28px;
+    padding: 0; justify-content: center; font-size: 14px;
+    box-shadow: 0 0 12px rgba(250, 204, 21, 0.75);
+  }
+  .wtag-bar {
+    width: 44px; height: 4px; background: rgba(0,0,0,0.55); border-radius: 99px; overflow: hidden;
+  }
+  .wtag-bar > div { height: 100%; background: #4ade80; }
+
+  /* Center Context Prompt (Palworld [E] prompt) */
+  .context-prompt {
+    position: fixed; bottom: 96px; left: 50%; transform: translateX(-50%);
+    background: rgba(8, 22, 28, 0.88); border: 1.5px solid #22d3ee;
+    color: #fff; padding: 7px 14px; border-radius: 999px;
+    font-size: 13px; font-weight: 800; z-index: 22;
+    display: none; align-items: center; gap: 8px;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.45);
+    cursor: pointer;
+  }
+  .context-prompt.show { display: flex; }
+  .keycap {
+    background: #fde047; color: #0f172a; border-radius: 5px;
+    padding: 1px 7px; font-size: 12px; font-weight: 900;
+  }
+
+  /* Raid HUD */
+  .raid-hud {
+    position: fixed; top: 44px; left: 50%; transform: translateX(-50%);
+    background: rgba(24, 14, 18, 0.9); border: 2px solid #f87171;
+    padding: 7px 16px; border-radius: 14px; z-index: 25;
+    display: none; align-items: center; gap: 12px; font-weight: 800; font-size: 13px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+  }
+  .raid-hud.show { display: flex; }
+  .raid-bar {
+    position: fixed; bottom: 96px; left: 50%; transform: translateX(-50%);
+    background: var(--panel); border: 2px solid #fca5a5;
+    padding: 7px 12px; border-radius: 14px; z-index: 25;
+    display: none; align-items: center; gap: 8px;
+  }
+  .raid-bar.show { display: flex; }
+  .troop-pick {
+    background: rgba(255,255,255,0.1); border: 2px solid transparent;
+    border-radius: 10px; color: #fff; padding: 6px 10px;
+    font-size: 12px; font-weight: 800; cursor: pointer;
+    display: flex; align-items: center; gap: 5px;
+  }
+  .troop-pick.selected { border-color: #fde047; background: rgba(250,204,21,0.22); }
+
+  /* Drawer */
+  .drawer {
+    position: fixed; right: 12px; top: 112px; bottom: 94px;
+    width: 315px; max-width: calc(100vw - 24px);
+    background: rgba(17, 29, 24, 0.94); border: 2px solid #f59e0b;
+    backdrop-filter: blur(10px); border-radius: 18px;
+    box-shadow: 0 18px 44px rgba(0,0,0,0.6); z-index: 35;
+    display: none; flex-direction: column; overflow: hidden;
+  }
+  .drawer.open { display: flex; }
+  .drawer-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 11px 14px; background: linear-gradient(180deg, rgba(245,158,11,0.25), rgba(0,0,0,0));
+    border-bottom: 1px solid rgba(255,255,255,0.15);
+  }
+  .drawer-title { font-size: 15px; font-weight: 900; }
+  .drawer-close {
+    width: 28px; height: 28px; border-radius: 50%; border: none;
+    background: rgba(255,255,255,0.16); color: #fff; font-size: 15px; cursor: pointer;
+  }
+  .drawer-tabs { display: flex; border-bottom: 1px solid rgba(255,255,255,0.12); }
+  .drawer-tab {
+    flex: 1; padding: 8px 4px; background: none; border: none;
+    color: #cbd5e1; font-size: 12px; font-weight: 800; cursor: pointer;
+    border-bottom: 2px solid transparent;
+  }
+  .drawer-tab.active { color: #fde047; border-bottom-color: #fde047; }
+  .drawer-body { flex: 1; overflow-y: auto; padding: 11px; display: flex; flex-direction: column; gap: 8px; }
+  .card {
+    background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 12px; padding: 9px 11px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .card-info { display: flex; align-items: center; gap: 9px; min-width: 0; }
+  .card-ico {
+    width: 36px; height: 36px; border-radius: 9px; flex-shrink: 0;
+    background: rgba(255,255,255,0.12); display: flex; align-items: center; justify-content: center;
+    font-size: 20px;
+  }
+  .card-name { font-size: 13px; font-weight: 800; }
+  .card-sub { font-size: 11px; color: #cbd5e1; margin-top: 2px; }
+  .btn-sm {
+    border: 1.5px solid rgba(0,0,0,0.45); border-radius: 9px; padding: 7px 10px;
+    font-size: 12px; font-weight: 800; color: #fff; cursor: pointer; white-space: nowrap;
+    background: linear-gradient(180deg, #4ade80, #16a34a);
+    text-shadow: 0 1px 0 rgba(0,0,0,0.6);
+  }
+  .btn-sm:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-sm.gold { background: linear-gradient(180deg, #fbbf24, #d97706); }
+  .btn-sm.elixir { background: linear-gradient(180deg, #c084fc, #9333ea); }
+  .btn-sm.danger { background: linear-gradient(180deg, #f87171, #dc2626); }
+  .btn-sm.secondary { background: rgba(255,255,255,0.16); }
+  .progress-wrap { background: rgba(0,0,0,0.28); border-radius: 10px; padding: 10px; }
+  .progress-bar-lg { height: 10px; background: rgba(255,255,255,0.14); border-radius: 99px; overflow: hidden; margin-top: 6px; }
+  .progress-bar-lg > div { height: 100%; background: linear-gradient(90deg, #4ade80, #22d3ee); transition: width 0.3s; }
+  .stat-row { display: flex; justify-content: space-between; font-size: 12px; padding: 5px 0; border-bottom: 1px dashed rgba(255,255,255,0.12); }
+  .stat-row:last-child { border-bottom: none; }
+
+  /* Place Mode Banner */
+  .mode-banner {
+    position: fixed; top: 44px; left: 50%; transform: translateX(-50%);
+    background: rgba(15, 23, 42, 0.92); border: 2px solid #4ade80;
+    color: #bbf7d0; padding: 7px 14px; border-radius: 999px;
+    font-size: 12px; font-weight: 800; z-index: 28;
+    display: none; align-items: center; gap: 8px;
+  }
+  .mode-banner.show { display: flex; }
+
+  /* Mobile Joystick */
+  .joystick {
+    position: fixed; bottom: 98px; left: 16px; width: 92px; height: 92px;
+    border-radius: 50%; background: rgba(0,0,0,0.24);
+    border: 2px solid rgba(255,255,255,0.35); z-index: 19; display: none; touch-action: none;
+  }
+  .joystick-knob {
+    position: absolute; left: 50%; top: 50%; width: 38px; height: 38px;
+    border-radius: 50%; background: rgba(255,255,255,0.55);
+    transform: translate(-50%, -50%); pointer-events: none;
+  }
+  .hint-bar {
+    position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+    background: rgba(8, 22, 28, 0.65); border: 1px solid rgba(255,255,255,0.18);
+    color: #e2e8f0; padding: 5px 12px; border-radius: 999px;
+    font-size: 11px; font-weight: 600; z-index: 14; pointer-events: none; white-space: nowrap;
+  }
+  @media (pointer: coarse), (max-width: 820px) {
+    .joystick { display: block; }
+    .hint-bar { display: none; }
+    .coc-btn { min-width: 54px; height: 56px; font-size: 10px; padding: 0 6px; }
+    .coc-btn .ico { font-size: 20px; }
+    .coc-bar { min-width: 112px; height: 22px; }
+    .drawer { top: auto; left: 10px; right: 10px; bottom: 82px; width: auto; height: 50vh; }
+  }
+
+  /* Sailing Transition Overlay */
+  .sail-overlay {
+    position: fixed; inset: 0; background: #07131f;
+    z-index: 80; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+    color: #e0f2fe; font-size: 20px; font-weight: 900; letter-spacing: 0.4px;
+    opacity: 0; pointer-events: none; transition: opacity 0.35s ease;
+  }
+  .sail-overlay.show { opacity: 1; pointer-events: auto; }
+  .sail-overlay .boat-ico { font-size: 56px; animation: boatBob 0.9s infinite ease-in-out; }
+  @keyframes boatBob { 0%,100%{ transform: translateY(0) rotate(-3deg); } 50%{ transform: translateY(-10px) rotate(3deg); } }
+  .coc-btn.sail { background: linear-gradient(180deg, #38bdf8, #0284c7 60%, #0c4a6e); }
+
+  /* Toast */
+  .toast-wrap {
+    position: fixed; top: 82px; left: 50%; transform: translateX(-50%);
+    display: flex; flex-direction: column; gap: 5px; z-index: 60; pointer-events: none; align-items: center;
+  }
+  .toast {
+    background: rgba(8, 22, 28, 0.92); border: 1px solid rgba(253, 224, 71, 0.55);
+    color: #fff; padding: 6px 14px; border-radius: 999px;
+    font-size: 12px; font-weight: 800; box-shadow: 0 6px 16px rgba(0,0,0,0.45);
+  }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(6, 14, 18, 0.58);
+    backdrop-filter: blur(4px); z-index: 50;
+    display: flex; align-items: center; justify-content: center; padding: 16px;
+  }
+  .modal-backdrop.hidden { display: none; }
+  .modal {
+    background: linear-gradient(180deg, rgba(24,42,33,0.96), rgba(14,25,20,0.98));
+    border: 2.5px solid #fbbf24; border-radius: 22px;
+    max-width: 450px; width: 100%; padding: 24px; text-align: center;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.65);
+  }
+  .modal h1 {
+    margin: 0 0 6px; font-size: 30px; font-weight: 900;
+    background: linear-gradient(180deg, #fef08a, #f59e0b);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .modal p { margin: 8px 0 18px; color: #dbeafe; font-size: 14px; line-height: 1.5; }
+  .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-bottom: 18px; }
+  .chip {
+    background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.18);
+    border-radius: 999px; padding: 5px 10px; font-size: 12px; font-weight: 700;
+  }
+  .btn-play {
+    background: linear-gradient(180deg, #86efac, #22c55e 60%, #15803d);
+    border: 2px solid #dcfce7; color: #fff; border-radius: 14px;
+    padding: 13px 30px; font-size: 17px; font-weight: 900; cursor: pointer;
+    box-shadow: 0 5px 0 #14532d, 0 10px 24px rgba(34,197,94,0.4);
+    text-shadow: 0 1.5px 0 #14532d;
+  }
+</style>
+</head>
+<body>
+
+<canvas id="gameCanvas"></canvas>
+<div style="position:fixed;inset:0;pointer-events:none;z-index:10;background:radial-gradient(ellipse at center, transparent 58%, rgba(8,14,10,0.28) 100%);"></div>
+<div id="worldTags" class="world-tags"></div>
+
+<!-- Palworld Compass -->
+<div class="compass">
+  <div class="compass-inner" id="compassInner">
+    <div class="compass-needle"></div>
+  </div>
+</div>
+
+<!-- CoC Top Left -->
+<div class="hud-tl">
+  <div class="row">
+    <button id="btnTH" class="coc-th" title="Town Hall & Max Base Progress">
+      <span>🏰</span> <span id="thLabel">TH 1</span>
+      <span id="thPct" style="opacity:.92;font-size:11px;">0%</span>
+    </button>
+    <div class="coc-pill" title="Builders"><span>👷</span><span id="builderVal">0/2</span></div>
+    <div class="coc-pill" title="Trophies"><span>🏆</span><span id="trophyVal">0</span></div>
+  </div>
+  <div class="row">
+    <div class="coc-pill" title="Army"><span>⚔️</span><span id="armyVal">6/24</span></div>
+    <div class="coc-pill" title="Hero Level"><span>Lv</span><span id="heroLv">1</span> <span style="color:#67e8f9;">Explorer</span></div>
+  </div>
+</div>
+
+<!-- CoC Top Right -->
+<div class="hud-tr">
+  <div class="row">
+    <div class="coc-bar" title="Gold">
+      <div id="goldBar" class="coc-bar-fill gold"></div>
+      <span class="coc-bar-ico">🪙</span>
+      <span id="goldVal" class="coc-bar-text">750</span>
+    </div>
+    <button id="btnLayout" class="icon-btn" title="Manage Base Layout">📐</button>
+    <button id="btnTowerCam" class="icon-btn" title="360° Archer Tower View (T)">🗼</button>
+    <button id="btnMute" class="icon-btn" title="Toggle Sound">🔊</button>
+    <button id="btnReset" class="icon-btn" title="Reset Village">↺</button>
+  </div>
+  <div class="coc-bar" title="Elixir">
+    <div id="elixirBar" class="coc-bar-fill elixir"></div>
+    <span class="coc-bar-ico">💧</span>
+    <span id="elixirVal" class="coc-bar-text">750</span>
+  </div>
+  <div class="coc-pill" style="padding:3px 9px;font-size:11px;color:#cbd5e1;" id="maxCapText">Max: 1,800</div>
+</div>
+
+<!-- Placement Banner -->
+<div id="modeBanner" class="mode-banner">
+  <span id="modeBannerText">Aim on grass and click Place</span>
+  <button id="btnConfirmPlace" class="btn-sm">Place Here</button>
+  <button id="btnCancelMode" class="btn-sm danger">Cancel</button>
+</div>
+
+<!-- Raid / Defend HUD -->
+<div id="raidHud" class="raid-hud">
+  <span id="raidTitle">⚔️ Raid</span>
+  <span id="raidStars" style="font-size:16px;color:#fde047;">☆☆☆</span>
+  <span id="raidPct">0%</span>
+  <span id="raidTimer" style="color:#cbd5e1;">90s</span>
+  <button id="btnEndRaid" class="btn-sm danger">Return</button>
+</div>
+<div id="raidBar" class="raid-bar"></div>
+
+<!-- Center Palworld [E] Context Prompt -->
+<div id="ctxPrompt" class="context-prompt">
+  <span class="keycap">E</span>
+  <span id="ctxPromptText">Interact</span>
+</div>
+
+<!-- Bottom Left Controls (CoC Attack + Palworld Mount) -->
+<div class="hud-bl">
+  <button id="btnRaid" class="coc-btn attack"><span class="ico">⚔️</span><span>Attack!</span></button>
+  <button id="btnDefend" class="coc-btn defend"><span class="ico">🛡️</span><span>Defend</span></button>
+  <button id="btnMount" class="coc-btn mount"><span class="ico">🦊</span><span id="mountLbl">Mount</span></button>
+  <button id="btnSail" class="coc-btn sail" title="Sail between Day Village & Night Base"><span class="ico">⛵</span><span id="sailLbl">Night Base</span></button>
+</div>
+
+<!-- Bottom Right Controls (CoC Shop + Army + Collect) -->
+<div class="hud-br">
+  <button id="btnCollect" class="coc-btn green"><span class="ico">💧</span><span>Collect</span></button>
+  <button id="btnTroops" class="coc-btn army"><span class="ico">🪖</span><span>Train</span></button>
+  <button id="btnShop" class="coc-btn shop"><span class="ico">🛒</span><span>Shop</span></button>
+</div>
+
+<div class="hint-bar">
+  <b>WASD / Arrows</b> Move &nbsp;·&nbsp; <b>Drag Mouse</b> Look &nbsp;·&nbsp; <b>T</b> Tower 360° &nbsp;·&nbsp; <b>R</b> Mount Pal &nbsp;·&nbsp; <b>E / Space</b> Action / Upgrade &nbsp;·&nbsp; <b>Click</b> Building
+</div>
+
+<!-- Mobile Joystick -->
+<div id="joystick" class="joystick"><div id="joystickKnob" class="joystick-knob"></div></div>
+
+<!-- Drawer -->
+<div id="drawer" class="drawer">
+  <div class="drawer-head">
+    <div class="drawer-title" id="drawerTitle">🛒 Shop</div>
+    <button id="btnCloseDrawer" class="drawer-close">✕</button>
+  </div>
+  <div class="drawer-tabs" id="drawerTabs"></div>
+  <div class="drawer-body" id="drawerBody"></div>
+</div>
+
+<div id="sailOverlay" class="sail-overlay"><div class="boat-ico">⛵</div><div id="sailText">Sailing to Night Base...</div></div>
+
+<!-- Toasts -->
+<div id="toastWrap" class="toast-wrap"></div>
+
+<!-- Welcome Modal -->
+<div id="welcomeModal" class="modal-backdrop">
+  <div class="modal">
+    <div style="font-size:44px;margin-bottom:4px;">🏰🦊</div>
+    <h1>Clash Of Real</h1>
+    <p>Classic <b>Clash of Clans</b> colorful village &amp; Town Hall maxing, played in a lush <b>3D Palworld</b> over-the-shoulder view! Ride your golden Pal, explore your base, max every building from TH 1 → TH 5, and lead raids.</p>
+    <div class="chips">
+      <span class="chip">🎮 3D Third-Person POV</span>
+      <span class="chip">🦊 Rideable Pal Mount</span>
+      <span class="chip">🏰 CoC Buildings &amp; Walls</span>
+      <span class="chip">⚔️ 3D Raids &amp; Defenses</span>
+    </div>
+    <button id="btnPlay" class="btn-play">Enter Valley</button>
+  </div>
+</div>
+
+<!-- Result Modal -->
+<div id="resultModal" class="modal-backdrop hidden">
+  <div class="modal">
+    <div id="resultIco" style="font-size:44px;margin-bottom:6px;">🏆</div>
+    <h1 id="resultTitle" style="font-size:24px;">Victory!</h1>
+    <p id="resultText"></p>
+    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+      <button id="btnResultOk" class="btn-play" style="padding:10px 22px;font-size:15px;">Continue</button>
+      <button id="btnResultCancel" class="btn-sm secondary" style="display:none;padding:10px 18px;font-size:14px;">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // AUDIO (Web Audio API)
+  // =========================================================================
+  let audioCtx = null;
+  let muted = false;
+  function unlockAudio() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+  }
+  function sfx(type) {
+    if (muted || !audioCtx) return;
+    const now = audioCtx.currentTime;
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.connect(g); g.connect(audioCtx.destination);
+    if (type === 'gold') {
+      o.type = 'sine'; o.frequency.setValueAtTime(920, now);
+      o.frequency.exponentialRampToValueAtTime(1400, now + 0.09);
+      g.gain.setValueAtTime(0.11, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+      o.start(now); o.stop(now + 0.21);
+    } else if (type === 'elixir') {
+      o.type = 'triangle'; o.frequency.setValueAtTime(520, now);
+      o.frequency.exponentialRampToValueAtTime(1020, now + 0.13);
+      g.gain.setValueAtTime(0.12, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.23);
+      o.start(now); o.stop(now + 0.24);
+    } else if (type === 'place') {
+      o.type = 'square'; o.frequency.setValueAtTime(180, now);
+      o.frequency.exponentialRampToValueAtTime(85, now + 0.09);
+      g.gain.setValueAtTime(0.08, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+      o.start(now); o.stop(now + 0.12);
+    } else if (type === 'hit') {
+      o.type = 'sawtooth'; o.frequency.setValueAtTime(150, now);
+      o.frequency.exponentialRampToValueAtTime(55, now + 0.07);
+      g.gain.setValueAtTime(0.05, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+      o.start(now); o.stop(now + 0.09);
+    } else if (type === 'cannon') {
+      o.type = 'triangle'; o.frequency.setValueAtTime(130, now);
+      o.frequency.exponentialRampToValueAtTime(34, now + 0.18);
+      g.gain.setValueAtTime(0.16, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+      o.start(now); o.stop(now + 0.21);
+    } else if (type === 'mount') {
+      o.type = 'triangle'; o.frequency.setValueAtTime(340, now);
+      o.frequency.exponentialRampToValueAtTime(680, now + 0.14);
+      g.gain.setValueAtTime(0.1, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      o.start(now); o.stop(now + 0.19);
+    } else if (type === 'upgrade') {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+        const osc = audioCtx.createOscillator(), gn = audioCtx.createGain();
+        osc.type = 'triangle'; osc.frequency.setValueAtTime(f, now + i * 0.07);
+        gn.gain.setValueAtTime(0.1, now + i * 0.07);
+        gn.gain.exponentialRampToValueAtTime(0.001, now + i * 0.07 + 0.26);
+        osc.connect(gn); gn.connect(audioCtx.destination);
+        osc.start(now + i * 0.07); osc.stop(now + i * 0.07 + 0.28);
+      });
+    } else {
+      o.type = 'sawtooth'; o.frequency.setValueAtTime(210, now);
+      o.frequency.setValueAtTime(160, now + 0.06);
+      g.gain.setValueAtTime(0.06, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      o.start(now); o.stop(now + 0.15);
+    }
+  }
+
+  // =========================================================================
+  // GAME DATA (Classic Clash of Clans Buildings + Progression)
+  // =========================================================================
+  const GRID = 28;
+  const TILE = 2.6;
+  const HALF = (GRID * TILE) / 2;
+  const MAX_TH = 5;
+
+  const BUILDING_DEFS = {
+    town_hall: {
+      name: 'Town Hall', icon: '🏰', cat: 'core', w: 3, h: 3, res: 'gold',
+      desc: 'Heart of your village. Max all buildings to advance!',
+      maxCount: [0, 1, 1, 1, 1, 1], maxLevel: [0, 1, 2, 3, 4, 5],
+      costs: [0, 0, 800, 1800, 3200, 5200], times: [0, 0, 10, 16, 22, 30],
+      hp: [0, 900, 1400, 2100, 3000, 4200], storageBonus: [0, 500, 900, 1500, 2400, 3600]
+    },
+    gold_mine: {
+      name: 'Gold Mine', icon: '⛏️', cat: 'resource', w: 2, h: 2, res: 'elixir',
+      desc: 'Produces shiny Gold coins continuously.',
+      maxCount: [0, 1, 2, 2, 3, 4], maxLevel: [0, 2, 3, 4, 5, 6],
+      costs: [0, 100, 220, 420, 750, 1200, 1800], times: [0, 4, 7, 10, 14, 18, 22],
+      hp: [0, 240, 310, 390, 480, 580, 700],
+      rate: [0, 18, 28, 40, 56, 75, 100], cap: [0, 260, 440, 700, 1100, 1600, 2200]
+    },
+    elixir_collector: {
+      name: 'Elixir Collector', icon: '💧', cat: 'resource', w: 2, h: 2, res: 'gold',
+      desc: 'Pumps glowing purple Elixir from underground.',
+      maxCount: [0, 1, 2, 2, 3, 4], maxLevel: [0, 2, 3, 4, 5, 6],
+      costs: [0, 100, 220, 420, 750, 1200, 1800], times: [0, 4, 7, 10, 14, 18, 22],
+      hp: [0, 240, 310, 390, 480, 580, 700],
+      rate: [0, 18, 28, 40, 56, 75, 100], cap: [0, 260, 440, 700, 1100, 1600, 2200]
+    },
+    gold_storage: {
+      name: 'Gold Storage', icon: '🪙', cat: 'resource', w: 2, h: 2, res: 'elixir',
+      desc: 'Raises your maximum Gold capacity.',
+      maxCount: [0, 1, 1, 2, 2, 3], maxLevel: [0, 2, 3, 4, 5, 6],
+      costs: [0, 150, 320, 600, 1000, 1600, 2400], times: [0, 5, 8, 12, 16, 20, 25],
+      hp: [0, 360, 460, 580, 720, 880, 1080], bonus: [0, 800, 1400, 2200, 3400, 4800, 6500]
+    },
+    elixir_storage: {
+      name: 'Elixir Storage', icon: '🟣', cat: 'resource', w: 2, h: 2, res: 'gold',
+      desc: 'Raises your maximum Elixir capacity.',
+      maxCount: [0, 1, 1, 2, 2, 3], maxLevel: [0, 2, 3, 4, 5, 6],
+      costs: [0, 150, 320, 600, 1000, 1600, 2400], times: [0, 5, 8, 12, 16, 20, 25],
+      hp: [0, 360, 460, 580, 720, 880, 1080], bonus: [0, 800, 1400, 2200, 3400, 4800, 6500]
+    },
+    builder_hut: {
+      name: "Builder's Hut", icon: '🏚️', cat: 'core', w: 2, h: 2, res: 'gold',
+      desc: 'Adds a Builder who constructs & upgrades buildings.',
+      maxCount: [0, 2, 3, 3, 4, 5], maxLevel: [0, 1, 1, 1, 1, 1],
+      costs: [0, 250], times: [0, 2], hp: [0, 220]
+    },
+    barracks: {
+      name: 'Barracks', icon: '⚔️', cat: 'army', w: 2, h: 2, res: 'elixir',
+      desc: 'Trains your troops for 3D raids.',
+      maxCount: [0, 1, 1, 2, 2, 2], maxLevel: [0, 1, 2, 3, 4, 4],
+      costs: [0, 150, 380, 750, 1400], times: [0, 5, 9, 14, 18], hp: [0, 320, 420, 540, 680]
+    },
+    army_camp: {
+      name: 'Army Camp', icon: '🔥', cat: 'army', w: 3, h: 3, res: 'elixir',
+      desc: 'Cozy campfire where your trained army gathers.',
+      maxCount: [0, 1, 1, 2, 2, 3], maxLevel: [0, 1, 2, 3, 4, 5],
+      costs: [0, 180, 420, 800, 1400, 2200], times: [0, 5, 9, 13, 18, 22],
+      hp: [0, 260, 340, 440, 560, 700], housing: [0, 16, 22, 28, 36, 44]
+    },
+    cannon: {
+      name: 'Cannon', icon: '💣', cat: 'defense', w: 2, h: 2, res: 'gold',
+      desc: 'Heavy cannon that rotates and fires cannonballs!',
+      maxCount: [0, 1, 2, 2, 3, 4], maxLevel: [0, 2, 3, 4, 5, 6],
+      costs: [0, 150, 320, 620, 1050, 1700, 2500], times: [0, 5, 8, 12, 16, 20, 24],
+      hp: [0, 340, 430, 540, 680, 830, 1020], dmg: [0, 18, 26, 36, 48, 62, 80],
+      range: 14, fireRate: 0.9
+    },
+    archer_tower: {
+      name: 'Archer Tower', icon: '🏹', cat: 'defense', w: 2, h: 2, res: 'gold',
+      desc: 'Tall wooden lookout tower with long range.',
+      maxCount: [0, 0, 1, 2, 3, 4], maxLevel: [0, 0, 2, 3, 4, 5],
+      costs: [0, 240, 480, 880, 1450, 2200], times: [0, 6, 10, 14, 18, 23],
+      hp: [0, 320, 410, 520, 660, 820], dmg: [0, 15, 23, 32, 42, 56],
+      range: 17, fireRate: 0.65
+    },
+    mortar: {
+      name: 'Mortar', icon: '💥', cat: 'defense', w: 2, h: 2, res: 'gold',
+      desc: 'Splash artillery unlocked at TH 3.',
+      maxCount: [0, 0, 0, 1, 1, 2], maxLevel: [0, 0, 0, 2, 3, 4],
+      costs: [0, 500, 950, 1600, 2500], times: [0, 10, 15, 20, 26],
+      hp: [0, 420, 540, 680, 860], dmg: [0, 42, 58, 76, 96],
+      range: 19, fireRate: 2.1, splash: 4.5
+    },
+    wall: {
+      name: 'Wall', icon: '🧱', cat: 'defense', w: 1, h: 1, res: 'gold',
+      desc: 'Wooden stake / stone wall protecting your base.',
+      maxCount: [0, 12, 20, 28, 36, 48], maxLevel: [0, 1, 2, 3, 4, 5],
+      costs: [0, 25, 70, 160, 320, 550], times: [0, 1, 2, 3, 4, 5],
+      hp: [0, 280, 440, 660, 960, 1320]
+    },
+    // Night Base (Builder Base) iconic buildings
+    builder_hall: {
+      name: 'Builder Hall', icon: '🌙', cat: 'core', w: 3, h: 3, res: 'gold', nightOnly: true,
+      desc: 'Heart of your Night Base! Upgrade to unlock night defenses.',
+      maxCount: [0, 1, 1, 1, 1, 1], maxLevel: [0, 1, 2, 3, 4, 5],
+      costs: [0, 0, 800, 1600, 2800, 4500], times: [0, 0, 8, 14, 20, 28],
+      hp: [0, 950, 1450, 2100, 2900, 3900], storageBonus: [0, 500, 900, 1500, 2400, 3600]
+    },
+    star_lab: {
+      name: 'Star Laboratory', icon: '🔮', cat: 'army', w: 2, h: 2, res: 'elixir', nightOnly: true,
+      desc: 'Researches powerful Night Base troops.',
+      maxCount: [0, 1, 1, 1, 1, 1], maxLevel: [0, 1, 2, 3, 4, 5],
+      costs: [0, 220, 480, 900, 1500, 2200], times: [0, 5, 8, 12, 16, 20],
+      hp: [0, 420, 520, 640, 780, 940]
+    },
+    clock_tower: {
+      name: 'Clock Tower', icon: '🕰️', cat: 'core', w: 2, h: 2, res: 'gold', nightOnly: true,
+      desc: 'Boosts building & collector speed across your Night Base.',
+      maxCount: [0, 1, 1, 1, 1, 1], maxLevel: [0, 1, 2, 3, 4, 5],
+      costs: [0, 260, 540, 980, 1600, 2400], times: [0, 6, 9, 13, 18, 22],
+      hp: [0, 500, 620, 760, 920, 1100]
+    },
+    gem_mine: {
+      name: 'Gem Mine', icon: '💎', cat: 'resource', w: 2, h: 2, res: 'elixir', nightOnly: true,
+      desc: 'Extracts precious glowing gems & bonus Gold!',
+      maxCount: [0, 1, 1, 1, 1, 1], maxLevel: [0, 1, 2, 3, 4, 5],
+      costs: [0, 180, 380, 720, 1200, 1800], times: [0, 5, 8, 11, 15, 19],
+      hp: [0, 300, 380, 470, 570, 690],
+      rate: [0, 22, 34, 48, 66, 88], cap: [0, 260, 420, 680, 1050, 1500]
+    },
+    double_cannon: {
+      name: 'Double Cannon', icon: '💥', cat: 'defense', w: 2, h: 2, res: 'gold', nightOnly: true,
+      desc: 'Twin-barreled night cannon firing rapid bursts!',
+      maxCount: [0, 1, 2, 2, 3, 4], maxLevel: [0, 2, 3, 4, 5, 6],
+      costs: [0, 200, 420, 780, 1300, 2000, 2800], times: [0, 5, 8, 12, 16, 20, 24],
+      hp: [0, 380, 480, 600, 750, 920, 1120], dmg: [0, 26, 36, 48, 62, 80, 100],
+      range: 13.5, fireRate: 0.72
+    },
+    crusher: {
+      name: 'Crusher', icon: '🪨', cat: 'defense', w: 2, h: 2, res: 'gold', nightOnly: true,
+      desc: 'Heavy stone smasher dealing massive splash damage!',
+      maxCount: [0, 1, 1, 2, 2, 2], maxLevel: [0, 2, 3, 4, 5, 6],
+      costs: [0, 320, 640, 1100, 1750, 2600, 3500], times: [0, 7, 10, 14, 18, 22, 26],
+      hp: [0, 520, 660, 820, 1000, 1220, 1480], dmg: [0, 48, 66, 88, 114, 145, 180],
+      range: 7.5, fireRate: 1.8, splash: 5.5
+    }
+  };
+
+  const TROOP_DEFS = {
+    brawler: { name: 'Barbarian', icon: '🧔', cost: 40, housing: 2, reqBarracks: 1, hp: 140, dmg: 24, speed: 5.4, range: 2.2, color: '#f59e0b' },
+    archer: { name: 'Archer', icon: '🏹', cost: 55, housing: 2, reqBarracks: 1, hp: 80, dmg: 22, speed: 5.8, range: 9.0, color: '#ec4899' },
+    golem: { name: 'Giant', icon: '🛡️', cost: 130, housing: 5, reqBarracks: 2, hp: 460, dmg: 32, speed: 3.6, range: 2.6, color: '#a16207' },
+    mage: { name: 'Wizard', icon: '⚡', cost: 160, housing: 4, reqBarracks: 3, hp: 115, dmg: 54, speed: 4.8, range: 10.0, color: '#8b5cf6' }
+  };
+  const NIGHT_TROOP_DEFS = {
+    raged_barb: { name: 'Raged Barbarian', icon: '😤', cost: 45, housing: 2, reqBarracks: 0, hp: 165, dmg: 32, speed: 6.2, range: 2.2, color: '#c084fc' },
+    sneaky_archer: { name: 'Sneaky Archer', icon: '🥷', cost: 60, housing: 2, reqBarracks: 0, hp: 90, dmg: 28, speed: 6.0, range: 9.5, color: '#10b981' },
+    boxer_giant: { name: 'Boxer Giant', icon: '🥊', cost: 135, housing: 5, reqBarracks: 0, hp: 520, dmg: 38, speed: 3.8, range: 2.6, color: '#b45309' },
+    beta_minion: { name: 'Beta Minion', icon: '🦇', cost: 85, housing: 3, reqBarracks: 0, hp: 105, dmg: 36, speed: 6.8, range: 8.5, color: '#38bdf8' },
+    night_witch: { name: 'Night Witch', icon: '🧙‍♀️', cost: 175, housing: 4, reqBarracks: 0, hp: 140, dmg: 56, speed: 5.0, range: 10.0, color: '#a855f7' }
+  };
+  function activeTroopDefs() { return state.activeBase === 'night' ? NIGHT_TROOP_DEFS : TROOP_DEFS; }
+  function activeArmy() {
+    if (!state.nightArmy) state.nightArmy = { raged_barb: 3, sneaky_archer: 2, boxer_giant: 1, beta_minion: 2, night_witch: 0 };
+    return state.activeBase === 'night' ? state.nightArmy : state.army;
+  }
+
+  const STORAGE_KEY = 'clash_of_real_3d_v4';
+  function createDefaultState() {
+    let nextId = 1;
+    const mk = (type, gx, gy, lvl = 1) => ({
+      id: nextId++, type, gx, gy, level: lvl,
+      stored: (type === 'gold_mine' || type === 'elixir_collector') ? 45 : 0,
+      upgradeLeft: 0, upgradeTotal: 0, cooldown: 0
+    });
+    const buildings = [
+      mk('town_hall', 12, 12, 1),
+      mk('gold_mine', 9, 12, 1),
+      mk('elixir_collector', 16, 12, 1),
+      mk('gold_storage', 9, 15, 1),
+      mk('elixir_storage', 16, 15, 1),
+      mk('builder_hut', 12, 9, 1),
+      mk('barracks', 18, 18, 1),
+      mk('army_camp', 12, 18, 1),
+      mk('cannon', 16, 9, 1)
+    ];
+    // Iconic starter wooden stake wall ring around TH core (like Photo 1!)
+    const wallSpots = [
+      [8,11],[9,11],[10,11],[11,11],[12,11],[13,11],[14,11],[15,11],
+      [8,12],[8,13],[8,14],[8,15]
+    ];
+    wallSpots.forEach(([wx, wy]) => buildings.push(mk('wall', wx, wy, 1)));
+    const nmk = (type, gx, gy, lvl = 1) => ({
+      id: nextId++, type, gx, gy, level: lvl,
+      stored: (type === 'gold_mine' || type === 'elixir_collector' || type === 'gem_mine') ? 60 : 0,
+      upgradeLeft: 0, upgradeTotal: 0, cooldown: 0
+    });
+    const nightBuildings = [
+      nmk('builder_hall', 12, 12, 1),
+      nmk('star_lab', 9, 12, 1),
+      nmk('clock_tower', 16, 12, 1),
+      nmk('gem_mine', 12, 8, 1),
+      nmk('double_cannon', 12, 16, 1),
+      nmk('crusher', 9, 16, 1),
+      nmk('gold_mine', 16, 16, 1),
+      nmk('elixir_collector', 16, 8, 1),
+      nmk('archer_tower', 9, 8, 1),
+      nmk('wall', 10, 11, 1), nmk('wall', 11, 11, 1), nmk('wall', 12, 11, 1),
+      nmk('wall', 13, 11, 1), nmk('wall', 14, 11, 1), nmk('wall', 15, 11, 1)
+    ];
+    return {
+      activeBase: 'day',
+      gold: 950, elixir: 850, trophies: 20, nextId,
+      buildings, nightBuildings,
+      army: { brawler: 4, archer: 3, golem: 0, mage: 0 },
+      nightArmy: { raged_barb: 3, sneaky_archer: 2, boxer_giant: 1, beta_minion: 2, night_witch: 0 },
+      requireMaxToUpgradeTH: false
+    };
+  }
+  function loadState() {
+    try {
+      const s = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+      return (s && Array.isArray(s.buildings)) ? s : null;
+    } catch { return null; }
+  }
+  function saveState() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+  }
+
+  let state = loadState() || createDefaultState();
+  let viewMode = 'village'; // 'village' | 'raid' | 'defend'
+  let placingType = null;
+  let drawerMode = 'shop';
+  let drawerTab = 'resource';
+  let selectedId = null;
+  let selectedRaidTroop = 'brawler';
+  let isMounted = true; // Start mounted like Photo 2!
+  let raidInfo = { timer: 90, pct: 0, stars: 0, lootG: 0, lootE: 0, thDestroyed: false, pool: {}, totalRaiders: 0 };
+  let activePromptTarget = null;
+
+  // =========================================================================
+  // THREE.JS SCENE SETUP (Sunny CoC Graphics + Palworld 3D Horizon)
+  // =========================================================================
+  const canvas = document.getElementById('gameCanvas');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.04;
+  renderer.physicallyCorrectLights = false;
+  renderer.outputEncoding = THREE.sRGBEncoding;
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color('#6a9ec7');
+  scene.fog = new THREE.FogExp2('#c4d3de', 0.0068);
+
+  const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.2, 320);
+
+  // Photorealistic Golden-Hour Sky Dome (Blender realistic atmosphere)
+  const skyCanvas = document.createElement('canvas');
+  skyCanvas.width = 4; skyCanvas.height = 256;
+  const sg = skyCanvas.getContext('2d');
+  const sGrad = sg.createLinearGradient(0, 0, 0, 256);
+  sGrad.addColorStop(0.0, '#366094');
+  sGrad.addColorStop(0.40, '#6991ba');
+  sGrad.addColorStop(0.70, '#b5c8d6');
+  sGrad.addColorStop(0.88, '#e2d4bc');
+  sGrad.addColorStop(1.0, '#d9bfa0');
+  sg.fillStyle = sGrad; sg.fillRect(0, 0, 4, 256);
+  const skyTex = new THREE.CanvasTexture(skyCanvas);
+  const skyDome = new THREE.Mesh(
+    new THREE.SphereGeometry(260, 24, 16),
+    new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false })
+  );
+  scene.add(skyDome);
+
+  // Night Sky Full Moon + Twinkling Stars (visible in Night Base!)
+  const nightSkyGroup = new THREE.Group();
+  const moonMesh = new THREE.Mesh(new THREE.SphereGeometry(6.2, 18, 14), new THREE.MeshBasicMaterial({ color: '#e0f2fe', fog: false }));
+  moonMesh.position.set(-48, 52, -78); nightSkyGroup.add(moonMesh);
+  const starGeo = new THREE.BufferGeometry();
+  const starPos = new Float32Array(260 * 3);
+  for (let i = 0; i < 260; i++) {
+    const a = Math.random() * Math.PI * 2, el = 0.25 + Math.random() * 1.15, r = 175;
+    starPos[i * 3] = Math.cos(a) * Math.cos(el) * r;
+    starPos[i * 3 + 1] = Math.sin(el) * r;
+    starPos[i * 3 + 2] = Math.sin(a) * Math.cos(el) * r;
+  }
+  starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+  nightSkyGroup.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: '#f8fafc', size: 1.4, fog: false })));
+  nightSkyGroup.visible = false;
+  scene.add(nightSkyGroup);
+
+  // Subtle glowing golden sun disc in the western sky
+  const sunDisc = new THREE.Mesh(
+    new THREE.SphereGeometry(4.8, 16, 12),
+    new THREE.MeshBasicMaterial({ color: '#fff3d1', fog: false })
+  );
+  sunDisc.position.set(78, 36, -68);
+  scene.add(sunDisc);
+
+  // Realistic Blender Golden-Hour Lighting: low warm key sun + cool sky fill + subtle rim
+  const hemi = new THREE.HemisphereLight('#b2cbe3', '#364226', 0.78);
+  scene.add(hemi);
+  const sun = new THREE.DirectionalLight('#ffe8c6', 1.95);
+  sun.position.set(38, 28, 18);
+  sun.castShadow = true;
+  sun.shadow.mapSize.width = 2048;
+  sun.shadow.mapSize.height = 2048;
+  sun.shadow.camera.near = 5; sun.shadow.camera.far = 180;
+  sun.shadow.camera.left = -56; sun.shadow.camera.right = 56;
+  sun.shadow.camera.top = 56; sun.shadow.camera.bottom = -56;
+  sun.shadow.bias = -0.0003;
+  sun.shadow.radius = 3.2;
+  scene.add(sun);
+  const rim = new THREE.DirectionalLight('#7db2e8', 0.55);
+  rim.position.set(-32, 18, -36);
+  scene.add(rim);
+
+  // Photorealistic Natural Olive/Emerald Meadow Grass Texture + Bump
+  function makeGrassTextures() {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+    const g = c.getContext('2d');
+    const b = document.createElement('canvas'); b.width = 512; b.height = 512;
+    const bg = b.getContext('2d');
+    g.fillStyle = '#4e6e2b'; g.fillRect(0, 0, 512, 512);
+    bg.fillStyle = '#7a7a7a'; bg.fillRect(0, 0, 512, 512);
+    // Natural earthy soil, dry straw & mossy variation
+    for (let i = 0; i < 280; i++) {
+      const rx = Math.random() * 512, ry = Math.random() * 512, r = 16 + Math.random() * 58;
+      const grd = g.createRadialGradient(rx, ry, 2, rx, ry, r);
+      const t = i % 3;
+      grd.addColorStop(0, t === 0 ? 'rgba(98,128,46,0.3)' : (t === 1 ? 'rgba(68,84,34,0.32)' : 'rgba(96,82,52,0.22)'));
+      grd.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = grd; g.beginPath(); g.arc(rx, ry, r, 0, Math.PI * 2); g.fill();
+    }
+    // Fine dense blades for realistic micro-surface
+    for (let i = 0; i < 4200; i++) {
+      const x = Math.random() * 512, y = Math.random() * 512;
+      const tone = i % 4 === 0 ? 'rgba(148,170,76,0.28)' : (i % 4 === 1 ? 'rgba(54,76,26,0.3)' : 'rgba(104,122,48,0.26)');
+      g.fillStyle = tone; g.fillRect(x, y, 1.5, 4);
+      bg.fillStyle = i % 2 === 0 ? 'rgba(220,220,220,0.28)' : 'rgba(40,40,40,0.28)';
+      bg.fillRect(x, y, 2, 4);
+    }
+    const map = new THREE.CanvasTexture(c); map.encoding = THREE.sRGBEncoding;
+    map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(6, 6);
+    const bump = new THREE.CanvasTexture(b);
+    bump.wrapS = bump.wrapT = THREE.RepeatWrapping; bump.repeat.set(6, 6);
+    return { map, bump };
+  }
+
+  // Weathered Oak Timber Texture + Bump Map
+  function makeWoodPair(base = '#7c532e', grain = '#3d2511') {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+    const g = c.getContext('2d');
+    const b = document.createElement('canvas'); b.width = 256; b.height = 256;
+    const bg = b.getContext('2d');
+    g.fillStyle = base; g.fillRect(0, 0, 256, 256);
+    bg.fillStyle = '#909090'; bg.fillRect(0, 0, 256, 256);
+    for (let y = 0; y < 256; y += 32) {
+      g.fillStyle = grain; g.fillRect(0, y, 256, 3);
+      bg.fillStyle = '#181818'; bg.fillRect(0, y, 256, 3);
+      for (let i = 0; i < 36; i++) {
+        const yy = y + 3 + Math.random() * 26;
+        const dark = i % 2 === 0;
+        g.fillStyle = dark ? 'rgba(0,0,0,0.12)' : 'rgba(205,165,120,0.10)';
+        g.fillRect(0, yy, 256, 1.5);
+        bg.fillStyle = dark ? 'rgba(50,50,50,0.22)' : 'rgba(210,210,210,0.22)';
+        bg.fillRect(0, yy, 256, 1.5);
+      }
+    }
+    const map = new THREE.CanvasTexture(c); map.encoding = THREE.sRGBEncoding;
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    const bump = new THREE.CanvasTexture(b); bump.wrapS = bump.wrapT = THREE.RepeatWrapping;
+    return { map, bump };
+  }
+
+  // Chiseled Weathered Stone Masonry + Deep Bump Map
+  function makeStonePair() {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+    const g = c.getContext('2d');
+    const b = document.createElement('canvas'); b.width = 256; b.height = 256;
+    const bg = b.getContext('2d');
+    g.fillStyle = '#4a4d4e'; g.fillRect(0, 0, 256, 256);
+    bg.fillStyle = '#202020'; bg.fillRect(0, 0, 256, 256);
+    for (let row = 0; row < 8; row++) {
+      const off = (row % 2) * 32;
+      for (let col = -1; col < 5; col++) {
+        const shade = 104 + Math.floor(Math.random() * 44) - 18;
+        const warm = Math.floor(Math.random() * 14);
+        g.fillStyle = `rgb(${shade+warm},${shade+warm*0.6|0},${shade-2})`;
+        g.fillRect(col * 64 + off + 2, row * 32 + 2, 60, 28);
+        bg.fillStyle = `rgb(${155+Math.floor(Math.random()*55)},${155+Math.floor(Math.random()*55)},${155+Math.floor(Math.random()*55)})`;
+        bg.fillRect(col * 64 + off + 3, row * 32 + 3, 58, 26);
+      }
+    }
+    // Fine weathered speckles & subtle moss flecks
+    for (let i = 0; i < 650; i++) {
+      g.fillStyle = i % 5 === 0 ? 'rgba(65,92,42,0.22)' : 'rgba(0,0,0,0.12)';
+      g.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+    }
+    const map = new THREE.CanvasTexture(c); map.encoding = THREE.sRGBEncoding;
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    const bump = new THREE.CanvasTexture(b); bump.wrapS = bump.wrapT = THREE.RepeatWrapping;
+    return { map, bump };
+  }
+
+  // Weathered Terracotta Clay Roof Shingles + Bump Map
+  function makeRoofPair() {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+    const g = c.getContext('2d');
+    const b = document.createElement('canvas'); b.width = 256; b.height = 256;
+    const bg = b.getContext('2d');
+    g.fillStyle = '#7c3214'; g.fillRect(0, 0, 256, 256);
+    bg.fillStyle = '#303030'; bg.fillRect(0, 0, 256, 256);
+    for (let y = 0; y < 256; y += 22) {
+      for (let x = 0; x < 256; x += 26) {
+        const v = Math.floor(Math.random() * 34);
+        g.fillStyle = `rgb(${155+v},${72+Math.floor(v*0.5)},${34+Math.floor(v*0.25)})`;
+        g.beginPath(); g.arc(x + 13, y + 9, 12, 0, Math.PI); g.fill();
+        g.strokeStyle = 'rgba(0,0,0,0.34)'; g.lineWidth = 2; g.stroke();
+        bg.fillStyle = '#c8c8c8';
+        bg.beginPath(); bg.arc(x + 13, y + 9, 11, 0, Math.PI); bg.fill();
+      }
+    }
+    const map = new THREE.CanvasTexture(c); map.encoding = THREE.sRGBEncoding;
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    const bump = new THREE.CanvasTexture(b); bump.wrapS = bump.wrapT = THREE.RepeatWrapping;
+    return { map, bump };
+  }
+
+  const GRASS_PBR = makeGrassTextures();
+  const WOOD_PBR = makeWoodPair('#7d5430', '#3d2411');
+  const DARK_WOOD_PBR = makeWoodPair('#4a2f1a', '#24140a');
+  const STONE_PBR = makeStonePair();
+  const ROOF_PBR = makeRoofPair();
+  const WOOD_TEX = WOOD_PBR.map;
+  const STONE_TEX = STONE_PBR.map;
+  const ROOF_TEX = ROOF_PBR.map;
+
+  // Ground Plane with realistic bump relief
+  const groundMat = new THREE.MeshStandardMaterial({
+    map: GRASS_PBR.map, bumpMap: GRASS_PBR.bump, bumpScale: 0.14,
+    roughness: 0.96, metalness: 0.0
+  });
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), groundMat);
+  ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  // Sandy Palworld-style dirt trail leading right into the village
+  const pathMat = new THREE.MeshStandardMaterial({ color: '#9c8358', bumpMap: GRASS_PBR.bump, bumpScale: 0.1, roughness: 0.98 });
+  const pathMesh = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 34), pathMat);
+  pathMesh.rotation.x = -Math.PI / 2;
+  pathMesh.position.set(0, 0.025, 22.0);
+  pathMesh.receiveShadow = true;
+  scene.add(pathMesh);
+
+  // Cobblestone base square under center Town Hall
+  const plaza = new THREE.Mesh(
+    new THREE.PlaneGeometry(12, 12),
+    new THREE.MeshStandardMaterial({ map: STONE_PBR.map, bumpMap: STONE_PBR.bump, bumpScale: 0.1, color: '#9e9789', roughness: 0.92 })
+  );
+  plaza.rotation.x = -Math.PI / 2;
+  plaza.position.set(0, 0.03, 0);
+  plaza.receiveShadow = true;
+  scene.add(plaza);
+
+  // Square Clash of Clans Playable Layout Border (52x52 units, [-HALF, +HALF])
+  const borderGroup = new THREE.Group();
+  scene.add(borderGroup);
+  const borderMat = new THREE.MeshStandardMaterial({ map: WOOD_PBR.map, bumpMap: WOOD_PBR.bump, bumpScale: 0.12, color: '#785638', roughness: 0.88 });
+  const borderPostMat = new THREE.MeshStandardMaterial({ map: STONE_PBR.map, bumpMap: STONE_PBR.bump, bumpScale: 0.1, color: '#9ca3af', roughness: 0.9 });
+  // Low crisp perimeter curb marking exact square layout edge
+  const edgeLen = GRID * TILE + 1.0;
+  [
+    [0, -HALF - 0.5, edgeLen, 0.7],
+    [0, HALF + 0.5, edgeLen, 0.7],
+    [-HALF - 0.5, 0, 0.7, edgeLen],
+    [HALF + 0.5, 0, 0.7, edgeLen]
+  ].forEach(([bx, bz, bw, bd]) => {
+    const curb = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.45, bd), borderMat);
+    curb.position.set(bx, 0.22, bz); curb.receiveShadow = true; curb.castShadow = true;
+    borderGroup.add(curb);
+  });
+  // Corner stone pillars
+  [[-HALF-0.5,-HALF-0.5],[HALF+0.5,-HALF-0.5],[-HALF-0.5,HALF+0.5],[HALF+0.5,HALF+0.5]].forEach(([cx, cz]) => {
+    const pil = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.2, 1.6), borderPostMat);
+    pil.position.set(cx, 1.1, cz); pil.castShadow = true; pil.receiveShadow = true;
+    borderGroup.add(pil);
+  });
+  // Subtle crisp square grass patch directly inside the layout boundary
+  const innerSquare = new THREE.Mesh(
+    new THREE.PlaneGeometry(GRID * TILE, GRID * TILE),
+    new THREE.MeshStandardMaterial({ map: GRASS_PBR.map, bumpMap: GRASS_PBR.bump, bumpScale: 0.16, color: '#9ab078', roughness: 0.96 })
+  );
+  innerSquare.rotation.x = -Math.PI / 2;
+  innerSquare.position.set(0, 0.015, 0);
+  innerSquare.receiveShadow = true;
+  borderGroup.add(innerSquare);
+
+  // Subtle tile grid lines inside square layout so CoC grid is clear
+  const gridHelper = new THREE.GridHelper(GRID * TILE, GRID, 0x3b591e, 0x4b6e28);
+  gridHelper.position.y = 0.03;
+  gridHelper.material.transparent = true;
+  gridHelper.material.opacity = 0.22;
+  borderGroup.add(gridHelper);
+
+  // Procedural Animated Water Texture for River & Waterfall
+  function makeWaterTexture() {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+    const g = c.getContext('2d');
+    g.fillStyle = '#0e7490'; g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 65; i++) {
+      g.fillStyle = i % 3 === 0 ? 'rgba(186,230,253,0.34)' : 'rgba(56,189,248,0.28)';
+      g.fillRect(Math.random() * 256, Math.random() * 256, 36 + Math.random() * 55, 4 + Math.random() * 6);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(3, 1);
+    return tex;
+  }
+  const RIVER_TEX = makeWaterTexture();
+  const FALL_TEX = makeWaterTexture();
+  FALL_TEX.repeat.set(2, 2);
+
+  // 4 DISTINCT SCENERIES — STRICTLY OUTSIDE THE MAIN SQUARE (|x|>29 or |z|>29)
+  const envGroup = new THREE.Group();
+  scene.add(envGroup);
+  const dayMountainJungleGroup = new THREE.Group();
+  envGroup.add(dayMountainJungleGroup);
+  const nightPineJungleGroup = new THREE.Group();
+  nightPineJungleGroup.visible = false;
+  envGroup.add(nightPineJungleGroup);
+  const mistParticles = [];
+  function buildHorizon() {
+    const rockMat = new THREE.MeshStandardMaterial({ map: STONE_PBR.map, bumpMap: STONE_PBR.bump, bumpScale: 0.16, color: '#787f84', roughness: 0.92 });
+    const snowMat = new THREE.MeshStandardMaterial({ color: '#eef6fb', roughness: 0.85 });
+
+    // =========================================================================
+    // 1. NORTH SIDE (z < -41): WHOLE MOUNTAIN RANGE (outside bigger square!)
+    // =========================================================================
+    for (let i = 0; i < 13; i++) {
+      const mx = -64 + i * 10.6;
+      const mz = -52 - (i % 2) * 9;
+      const mh = 26 + (i % 3) * 11 + (i === 6 ? 10 : 0);
+      const mr = 11.5 + (i % 3) * 3.8;
+      const peak = new THREE.Mesh(new THREE.ConeGeometry(mr, mh, 7), rockMat);
+      peak.position.set(mx, mh * 0.45 - 1, mz);
+      peak.rotation.y = i * 0.8;
+      peak.castShadow = true; peak.receiveShadow = true;
+      dayMountainJungleGroup.add(peak);
+      if (mh >= 30) {
+        const cap = new THREE.Mesh(new THREE.ConeGeometry(mr * 0.36, mh * 0.32, 7), snowMat);
+        cap.position.set(mx, mh * 0.78 - 1, mz);
+        cap.rotation.y = i * 0.8;
+        dayMountainJungleGroup.add(cap);
+      }
+      const foothill = new THREE.Mesh(new THREE.DodecahedronGeometry(3.8 + (i % 2) * 1.4, 0), rockMat);
+      foothill.position.set(mx + 2, 1.5, -42.5 - (i % 2) * 2.0);
+      foothill.scale.set(1.3, 0.75, 1.0);
+      dayMountainJungleGroup.add(foothill);
+    }
+
+    // =========================================================================
+    // 2. SOUTH SIDE (z > +39): WHOLE FLOWING RIVER + WOODEN DOCK + SMALL SHIP
+    // =========================================================================
+    const bankMat = new THREE.MeshStandardMaterial({ color: '#9b8665', bumpMap: GRASS_PBR.bump, bumpScale: 0.14, roughness: 0.98 });
+    const bankNorth = new THREE.Mesh(new THREE.PlaneGeometry(180, 4.6), bankMat);
+    bankNorth.rotation.x = -Math.PI / 2; bankNorth.position.set(0, 0.04, 39.5); bankNorth.receiveShadow = true;
+    envGroup.add(bankNorth);
+    const bankSouth = new THREE.Mesh(new THREE.PlaneGeometry(180, 6.0), bankMat);
+    bankSouth.rotation.x = -Math.PI / 2; bankSouth.position.set(0, 0.04, 59.0); bankSouth.receiveShadow = true;
+    envGroup.add(bankSouth);
+
+    const riverMat = new THREE.MeshPhysicalMaterial({
+      map: RIVER_TEX, color: '#2f6e82', roughness: 0.11, metalness: 0.18,
+      clearcoat: 1.0, clearcoatRoughness: 0.12, transparent: true, opacity: 0.9
+    });
+    const riverMesh = new THREE.Mesh(new THREE.PlaneGeometry(180, 16.5), riverMat);
+    riverMesh.rotation.x = -Math.PI / 2;
+    riverMesh.position.set(0, 0.08, 49.0);
+    riverMesh.receiveShadow = true;
+    envGroup.add(riverMesh);
+
+    // Wooden Dock jutting out into the River (no bridge!)
+    const dockWood = new THREE.MeshStandardMaterial({ map: WOOD_PBR.map, bumpMap: WOOD_PBR.bump, bumpScale: 0.09, roughness: 0.86 });
+    const dockDark = new THREE.MeshStandardMaterial({ map: DARK_WOOD_PBR.map, bumpMap: DARK_WOOD_PBR.bump, bumpScale: 0.1, roughness: 0.9 });
+    const dockDeck = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.45, 9.5), dockWood);
+    dockDeck.position.set(0, 0.65, 42.2); dockDeck.castShadow = true; dockDeck.receiveShadow = true;
+    envGroup.add(dockDeck);
+    // Support pilings & bollards
+    [[-2.5, 38.2], [2.5, 38.2], [-2.5, 42.2], [2.5, 42.2], [-2.5, 46.2], [2.5, 46.2]].forEach(([px, pz]) => {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 2.2, 8), dockDark);
+      post.position.set(px, 0.9, pz); post.castShadow = true; envGroup.add(post);
+    });
+    // Warm dock lantern post
+    const lPost = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 2.8, 6), dockDark);
+    lPost.position.set(2.5, 2.1, 46.2); envGroup.add(lPost);
+    const lantern = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.55, 0.45), new THREE.MeshBasicMaterial({ color: '#fde047' }));
+    lantern.position.set(2.5, 3.55, 46.2); envGroup.add(lantern);
+
+    // Small Wooden Ship / Sailboat moored beside the Dock!
+    const shipGroup = new THREE.Group();
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.3, 6.8), dockWood);
+    hull.position.y = 0.65; hull.castShadow = true; shipGroup.add(hull);
+    const bow = new THREE.Mesh(new THREE.ConeGeometry(2.25, 2.6, 4), dockWood);
+    bow.rotation.x = Math.PI / 2; bow.rotation.y = Math.PI / 4;
+    bow.position.set(0, 0.65, 4.3); bow.scale.set(1, 1, 0.58); bow.castShadow = true; shipGroup.add(bow);
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1.0, 2.1), dockDark);
+    cabin.position.set(0, 1.6, -2.0); cabin.castShadow = true; shipGroup.add(cabin);
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 6.6, 8), dockDark);
+    mast.position.set(0, 4.0, 0.4); mast.castShadow = true; shipGroup.add(mast);
+    const sail = new THREE.Mesh(
+      new THREE.PlaneGeometry(4.2, 3.8),
+      new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.78, side: THREE.DoubleSide })
+    );
+    sail.position.set(0, 4.5, 0.7); sail.rotation.y = 0.18; sail.castShadow = true; shipGroup.add(sail);
+    // Red pennant flag on top of mast
+    const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.7), new THREE.MeshStandardMaterial({ color: '#ef4444', side: THREE.DoubleSide }));
+    flag.position.set(0.75, 7.0, 0.4); shipGroup.add(flag);
+    shipGroup.position.set(5.4, 0.18, 45.8);
+    shipGroup.rotation.y = 0.35;
+    envGroup.add(shipGroup);
+    window.__clashShip = shipGroup;
+
+    // Riverbank stones (leaving center dock area clear)
+    for (let i = 0; i < 24; i++) {
+      const rx = -62 + i * 5.4;
+      if (Math.abs(rx) < 6.5) continue;
+      const st = new THREE.Mesh(new THREE.DodecahedronGeometry(0.95 + (i % 3) * 0.4, 0), rockMat);
+      st.position.set(rx, 0.3, 40.3 + (i % 2) * 0.9);
+      st.scale.set(1.2, 0.55, 0.95);
+      envGroup.add(st);
+    }
+
+    // =========================================================================
+    // 3. EAST SIDE (x > +40): WHOLE DENSE JUNGLE (outside bigger square!)
+    // =========================================================================
+    const bushMat = new THREE.MeshStandardMaterial({ color: '#1f4d20', roughness: 0.92 });
+    const fernMat = new THREE.MeshStandardMaterial({ color: '#3b7d31', roughness: 0.88 });
+    for (let row = 0; row < 4; row++) {
+      for (let i = 0; i < 22; i++) {
+        const jx = 41.2 + row * 5.4 + (Math.random() - 0.5) * 2.2;
+        const jz = -38 + i * 3.6 + (Math.random() - 0.5) * 1.4;
+        const tree = (i + row) % 2 === 0 ? makePineTree() : makeRoundTree();
+        tree.position.set(jx, 0, jz);
+        const s = 1.05 + Math.random() * 0.65;
+        tree.scale.set(s, s * (1.05 + Math.random() * 0.25), s);
+        dayMountainJungleGroup.add(tree);
+      }
+    }
+    for (let i = 0; i < 46; i++) {
+      const bz = -37 + (i / 45) * 74;
+      const bx = 40.0 + Math.random() * 3.4;
+      const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(1.15 + Math.random() * 0.5, 0), i % 2 === 0 ? bushMat : fernMat);
+      bush.position.set(bx, 0.65, bz);
+      bush.scale.set(1.25, 0.85, 1.1);
+      bush.castShadow = true;
+      dayMountainJungleGroup.add(bush);
+    }
+    // Big dark pine trees jungle surrounding Night Base North & East sides!
+    for (let row = 0; row < 3; row++) {
+      for (let i = 0; i < 20; i++) {
+        // North big pine forest
+        const npx = -46 + i * 5.0 + (Math.random() - 0.5) * 1.8;
+        const npz = -41.5 - row * 5.5 + (Math.random() - 0.5) * 1.6;
+        const nt = makePineTree();
+        const ns = 1.65 + Math.random() * 0.85;
+        nt.position.set(npx, 0, npz);
+        nt.scale.set(ns, ns * 1.35, ns);
+        nightPineJungleGroup.add(nt);
+      }
+      for (let i = 0; i < 18; i++) {
+        // East big pine forest
+        const epx = 41.5 + row * 5.5 + (Math.random() - 0.5) * 1.8;
+        const epz = -38 + i * 4.5 + (Math.random() - 0.5) * 1.6;
+        const et = makePineTree();
+        const es = 1.65 + Math.random() * 0.85;
+        et.position.set(epx, 0, epz);
+        et.scale.set(es, es * 1.35, es);
+        nightPineJungleGroup.add(et);
+      }
+    }
+
+    // =========================================================================
+    // 4. WEST SIDE (x < -40): WHOLE WATERFALL & CLIFF (outside bigger square!)
+    // =========================================================================
+    const cliffWall = new THREE.Mesh(new THREE.BoxGeometry(11, 24, 82), rockMat);
+    cliffWall.position.set(-51, 11, 0); cliffWall.castShadow = true; cliffWall.receiveShadow = true;
+    envGroup.add(cliffWall);
+    const cliffTop = new THREE.Mesh(new THREE.BoxGeometry(12, 2.4, 84), new THREE.MeshStandardMaterial({ color: '#3f6e2d', roughness: 0.94 }));
+    cliffTop.position.set(-51, 23.5, 0); envGroup.add(cliffTop);
+    for (let i = 0; i < 14; i++) {
+      const ct = makePineTree();
+      ct.position.set(-51 + (i % 2) * 1.6, 24.2, -35 + i * 5.4);
+      ct.scale.set(1.05, 1.15, 1.05);
+      envGroup.add(ct);
+    }
+    const fallMat = new THREE.MeshPhysicalMaterial({
+      map: FALL_TEX, color: '#8abbd0', emissive: '#1e4d63', emissiveIntensity: 0.18,
+      roughness: 0.1, clearcoat: 1.0, transparent: true, opacity: 0.88
+    });
+    [-24, -10, 4, 18, 30].forEach((fz, idx) => {
+      const fw = idx === 1 || idx === 2 ? 9.8 : 7.6;
+      const fall = new THREE.Mesh(new THREE.BoxGeometry(1.5, 23.5, fw), fallMat);
+      fall.position.set(-45.2, 11.6, fz);
+      envGroup.add(fall);
+    });
+    const pool = new THREE.Mesh(
+      new THREE.PlaneGeometry(9.0, 92),
+      new THREE.MeshPhysicalMaterial({ map: RIVER_TEX, color: '#397c91', roughness: 0.1, clearcoat: 1.0, transparent: true, opacity: 0.92 })
+    );
+    pool.rotation.x = -Math.PI / 2;
+    pool.position.set(-42.8, 0.09, 6);
+    envGroup.add(pool);
+    const foamMat = new THREE.MeshBasicMaterial({ color: '#e0f2fe', transparent: true, opacity: 0.65 });
+    for (let i = 0; i < 32; i++) {
+      const mp = new THREE.Mesh(new THREE.SphereGeometry(0.95 + Math.random() * 0.9, 8, 6), foamMat.clone());
+      mp.position.set(-44.0 + (Math.random() - 0.5) * 2.4, 0.8 + Math.random() * 2.2, -30 + i * 2.0);
+      envGroup.add(mp);
+      mistParticles.push({ mesh: mp, baseY: mp.position.y, phase: Math.random() * Math.PI * 2 });
+    }
+
+    // Soft puffy clouds overhead
+    const cloudMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.72 });
+    for (let i = 0; i < 12; i++) {
+      const cg = new THREE.Group();
+      for (let j = 0; j < 3; j++) {
+        const puff = new THREE.Mesh(new THREE.SphereGeometry(4 + Math.random() * 2.5, 8, 6), cloudMat);
+        puff.position.set((j - 1) * 4.5, (j % 2) * 1.4, 0);
+        puff.scale.set(1.4, 0.55, 1.0);
+        cg.add(puff);
+      }
+      cg.position.set((Math.random() - 0.5) * 140, 38 + Math.random() * 12, -65 + Math.random() * 100);
+      envGroup.add(cg);
+    }
+  }
+  function makePineTree() {
+    const g = new THREE.Group();
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.38, 1.6, 6), new THREE.MeshStandardMaterial({ color: '#5c3416' }));
+    trunk.position.y = 0.8; trunk.castShadow = true; g.add(trunk);
+    const leafMat = new THREE.MeshStandardMaterial({ color: '#2d4726', roughness: 0.94 });
+    const c1 = new THREE.Mesh(new THREE.ConeGeometry(1.7, 2.8, 7), leafMat);
+    c1.position.y = 2.6; c1.castShadow = true; g.add(c1);
+    const c2 = new THREE.Mesh(new THREE.ConeGeometry(1.25, 2.4, 7), new THREE.MeshStandardMaterial({ color: '#34632b', roughness: 0.9 }));
+    c2.position.y = 4.0; c2.castShadow = true; g.add(c2);
+    return g;
+  }
+  function makeRoundTree() {
+    const g = new THREE.Group();
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 1.8, 6), new THREE.MeshStandardMaterial({ color: '#5c3a1e' }));
+    trunk.position.y = 0.9; trunk.castShadow = true; g.add(trunk);
+    const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(1.65, 1), new THREE.MeshStandardMaterial({ color: '#3d5e2e', roughness: 0.94 }));
+    crown.position.y = 2.7; crown.castShadow = true; g.add(crown);
+    return g;
+  }
+  buildHorizon();
+  // Realistic 3D meadow grass tufts catching golden-hour light
+  const tuftMat = new THREE.MeshStandardMaterial({ color: '#5c7c32', roughness: 0.92, side: THREE.DoubleSide });
+  for (let i = 0; i < 120; i++) {
+    const tx = (Math.random() - 0.5) * 68;
+    const tz = (Math.random() - 0.5) * 68;
+    const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.65 + Math.random() * 0.35, 3), tuftMat);
+    tuft.position.set(tx, 0.32, tz);
+    tuft.rotation.y = Math.random() * Math.PI;
+    tuft.rotation.z = (Math.random() - 0.5) * 0.25;
+    envGroup.add(tuft);
+  }
+  // Atmospheric golden sunlit dust motes drifting through the village
+  const moteGeo = new THREE.BufferGeometry();
+  const motePos = new Float32Array(120 * 3);
+  for (let i = 0; i < 120; i++) {
+    motePos[i * 3] = (Math.random() - 0.5) * 52;
+    motePos[i * 3 + 1] = 1.2 + Math.random() * 14;
+    motePos[i * 3 + 2] = (Math.random() - 0.5) * 52;
+  }
+  moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
+  const sunMotes = new THREE.Points(moteGeo, new THREE.PointsMaterial({ color: '#ffe4a3', size: 0.22, transparent: true, opacity: 0.65 }));
+  scene.add(sunMotes);
+
+  // Wild Harvestable Gold Rocks & Elixir Crystals around village outskirts
+  const wildNodes = [];
+  const wildGroup = new THREE.Group();
+  scene.add(wildGroup);
+  function initWildNodes() {
+    const spots = [
+      [-28, -22, 'gold'], [28, -22, 'elixir'], [-28, 22, 'elixir'], [28, 22, 'gold'],
+      [-14, 30, 'gold'], [14, 30, 'elixir']
+    ];
+    spots.forEach(([x, z, res], i) => {
+      const grp = new THREE.Group();
+      const mat = new THREE.MeshStandardMaterial({
+        color: res === 'gold' ? '#facc15' : '#d946ef',
+        emissive: res === 'gold' ? '#78350f' : '#581c87',
+        emissiveIntensity: 0.35, roughness: 0.25, metalness: 0.4
+      });
+      const base = new THREE.Mesh(new THREE.DodecahedronGeometry(1.1, 0), mat);
+      base.position.y = 0.9; base.castShadow = true; grp.add(base);
+      const shard = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.9, 5), mat);
+      shard.position.set(0.6, 1.2, 0.2); shard.rotation.z = -0.35; shard.castShadow = true; grp.add(shard);
+      grp.position.set(x, 0, z);
+      wildGroup.add(grp);
+      wildNodes.push({ id: i, x, z, res, mesh: grp, hp: 100, respawn: 0 });
+    });
+  }
+  initWildNodes();
+  // Removable Clash of Clans Base Obstacles (clear with Protagonist's Sword!)
+  const obstacles = [];
+  const obsGroup = new THREE.Group();
+  scene.add(obsGroup);
+  function initObstacles() {
+    obstacles.forEach(o => obsGroup.remove(o.mesh)); obstacles.length = 0;
+    const obsSpots = [
+      [-22, -20, 'tree'], [21, -22, 'rock'], [-26, 2, 'bush'], [24, 4, 'tree'],
+      [-20, 22, 'log'], [22, 20, 'bush'], [-14, -26, 'rock'], [14, -25, 'tree'],
+      [-28, 14, 'tree'], [27, -10, 'rock'], [10, 27, 'bush'], [-10, 28, 'tree']
+    ];
+    obsSpots.forEach(([ox, oz, kind], i) => {
+      let mesh;
+      if (kind === 'tree') mesh = makePineTree();
+      else if (kind === 'bush') {
+        mesh = new THREE.Mesh(new THREE.DodecahedronGeometry(1.05, 0), new THREE.MeshStandardMaterial({ color: '#2e6f2b', roughness: 0.9 }));
+        mesh.position.y = 0.65; mesh.scale.set(1.2, 0.85, 1.1);
+      } else if (kind === 'rock') {
+        mesh = new THREE.Mesh(new THREE.DodecahedronGeometry(1.15, 0), new THREE.MeshStandardMaterial({ map: STONE_PBR.map, bumpMap: STONE_PBR.bump, bumpScale: 0.12, color: '#787f84' }));
+        mesh.position.y = 0.65; mesh.scale.set(1.2, 0.72, 1.0);
+      } else {
+        mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.5, 2.6, 8), new THREE.MeshStandardMaterial({ map: WOOD_PBR.map }));
+        mesh.rotation.z = Math.PI / 2; mesh.position.y = 0.45;
+      }
+      mesh.position.x = ox; mesh.position.z = oz;
+      mesh.castShadow = true; mesh.receiveShadow = true;
+      obsGroup.add(mesh);
+      obstacles.push({ id: i, x: ox, z: oz, kind, hp: 100, mesh, cleared: false });
+    });
+  }
+  initObstacles();
+
+  // =========================================================================
+  // 3D CLASH OF CLANS BUILDING FACTORY (Cozy, chunky, colorful — Photo 1!)
+  // =========================================================================
+  const buildingsGroup = new THREE.Group();
+  scene.add(buildingsGroup);
+  const buildingMeshes = new Map(); // id -> { group, turret, extras }
+
+  function gridToWorld(gx, gy, w, h) {
+    return {
+      x: (gx + w / 2) * TILE - HALF,
+      z: (gy + h / 2) * TILE - HALF
+    };
+  }
+
+  function createBuildingMesh(type, level, isEnemy = false) {
+    const def = BUILDING_DEFS[type];
+    const w = def.w * TILE - 0.16;
+    const h = def.h * TILE - 0.16;
+    const g = new THREE.Group();
+    let turret = null;
+
+    // Shared Photorealistic Blender-style PBR Materials (with Bump Maps)
+    const woodMat = new THREE.MeshStandardMaterial({ map: WOOD_PBR.map, bumpMap: WOOD_PBR.bump, bumpScale: 0.09, roughness: 0.82 });
+    const darkWoodMat = new THREE.MeshStandardMaterial({ map: DARK_WOOD_PBR.map, bumpMap: DARK_WOOD_PBR.bump, bumpScale: 0.1, roughness: 0.88 });
+    const stoneMat = new THREE.MeshStandardMaterial({ map: STONE_PBR.map, bumpMap: STONE_PBR.bump, bumpScale: 0.14, roughness: 0.92 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: '#d4a12a', roughness: 0.26, metalness: 0.88, emissive: '#4d2c05', emissiveIntensity: 0.08 });
+    const elixMat = new THREE.MeshPhysicalMaterial({ color: '#b94ec9', emissive: '#6b1c78', emissiveIntensity: 0.45, roughness: 0.12, metalness: 0.12, clearcoat: 1.0, clearcoatRoughness: 0.1 });
+
+    // CoC Tile pad underneath (except walls)
+    if (type !== 'wall') {
+      const pad = new THREE.Mesh(
+        new THREE.BoxGeometry(w + 0.08, 0.14, h + 0.08),
+        new THREE.MeshStandardMaterial({ color: isEnemy ? '#8f6b4b' : '#95c946', roughness: 0.95 })
+      );
+      pad.position.y = 0.07; pad.receiveShadow = true;
+      g.add(pad);
+    }
+
+    if (type === 'town_hall') {
+      const roofColors = ['', '#e07a22', '#64748b', '#2563eb', '#7c3aed', '#f59e0b'];
+      const rCol = isEnemy ? '#b91c1c' : (roofColors[level] || '#e07a22');
+      const body = new THREE.Mesh(new THREE.BoxGeometry(w * 0.78, 2.8, h * 0.72), new THREE.MeshStandardMaterial({ color: '#e7cba1', roughness: 0.8 }));
+      body.position.y = 1.4; body.castShadow = true; body.receiveShadow = true; g.add(body);
+      // Warm tiered terracotta/orange roof (Photo 1!)
+      const r1 = new THREE.Mesh(new THREE.BoxGeometry(w * 0.9, 1.0, h * 0.84), new THREE.MeshStandardMaterial({ map: ROOF_PBR.map, bumpMap: ROOF_PBR.bump, bumpScale: 0.12, color: level === 1 ? '#ffffff' : rCol, roughness: 0.72 }));
+      r1.position.y = 3.1; r1.castShadow = true; g.add(r1);
+      const r2 = new THREE.Mesh(new THREE.BoxGeometry(w * 0.62, 0.9, h * 0.56), new THREE.MeshStandardMaterial({ map: ROOF_PBR.map, bumpMap: ROOF_PBR.bump, bumpScale: 0.12, color: level === 1 ? '#ffffff' : rCol, roughness: 0.72 }));
+      r2.position.y = 3.95; r2.castShadow = true; g.add(r2);
+      // Door
+      const door = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.5, 0.25), darkWoodMat);
+      door.position.set(0, 0.85, h * 0.36); g.add(door);
+      // Chimney
+      const chim = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.8, 0.85), stoneMat);
+      chim.position.set(1.6, 4.1, -0.8); chim.castShadow = true; g.add(chim);
+    } else if (type === 'gold_mine') {
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(w * 0.76, 1.6, h * 0.72), woodMat);
+      frame.position.y = 0.8; frame.castShadow = true; g.add(frame);
+      const hole = new THREE.Mesh(new THREE.BoxGeometry(w * 0.46, 1.1, 0.2), new THREE.MeshStandardMaterial({ color: '#1e1b18' }));
+      hole.position.set(0, 0.65, h * 0.36); g.add(hole);
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.14, 1.8), stoneMat);
+      rail.position.set(0, 0.15, h * 0.42); g.add(rail);
+      const nugget = new THREE.Mesh(new THREE.DodecahedronGeometry(0.55, 0), goldMat);
+      nugget.position.set(0.7, 0.65, h * 0.38); g.add(nugget);
+    } else if (type === 'elixir_collector') {
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.7, 0.7, 10), stoneMat);
+      base.position.y = 0.35; base.castShadow = true; g.add(base);
+      const tank = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 2.2, 12), elixMat);
+      tank.position.y = 1.75; tank.castShadow = true; g.add(tank);
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 0.35, 12), goldMat);
+      cap.position.y = 2.95; g.add(cap);
+      const pipe = new THREE.Mesh(new THREE.BoxGeometry(0.4, 2.6, 0.4), stoneMat);
+      pipe.position.set(-1.3, 1.4, 0); pipe.castShadow = true; g.add(pipe);
+    } else if (type === 'gold_storage') {
+      const tub = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 2.1, 1.6, 10), woodMat);
+      tub.position.y = 0.85; tub.castShadow = true; g.add(tub);
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(2.02, 2.02, 0.25, 10), stoneMat);
+      band.position.y = 1.1; g.add(band);
+      const mound = new THREE.Mesh(new THREE.DodecahedronGeometry(1.55, 1), goldMat);
+      mound.position.y = 1.65; mound.scale.set(1, 0.65, 1); g.add(mound);
+    } else if (type === 'elixir_storage') {
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(1.85, 2.0, 0.6, 12), stoneMat);
+      base.position.y = 0.35; g.add(base);
+      const vat = new THREE.Mesh(new THREE.SphereGeometry(1.65, 14, 12), elixMat);
+      vat.position.y = 1.65; vat.castShadow = true; g.add(vat);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.16, 8, 16), goldMat);
+      rim.rotation.x = Math.PI / 2; rim.position.y = 2.6; g.add(rim);
+    } else if (type === 'builder_hut') {
+      const hut = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.8, 2.6), woodMat);
+      hut.position.y = 0.95; hut.castShadow = true; g.add(hut);
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(2.5, 1.6, 4), new THREE.MeshStandardMaterial({ color: '#475569' }));
+      roof.position.y = 2.6; roof.rotation.y = Math.PI / 4; roof.castShadow = true; g.add(roof);
+    } else if (type === 'barracks') {
+      const hall = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.9, 3.0), woodMat);
+      hall.position.y = 1.0; hall.castShadow = true; g.add(hall);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.5, 3.5), new THREE.MeshStandardMaterial({ color: '#dc2626' }));
+      roof.position.y = 2.1; roof.castShadow = true; g.add(roof);
+      const emblem = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1.6, 0.2), new THREE.MeshStandardMaterial({ color: '#e2e8f0', metalness: 0.7 }));
+      emblem.position.set(0, 2.8, 0.9); emblem.rotation.z = 0.65; g.add(emblem);
+      const emblem2 = emblem.clone(); emblem2.rotation.z = -0.65; g.add(emblem2);
+    } else if (type === 'army_camp') {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.22, 8, 20), stoneMat);
+      ring.rotation.x = Math.PI / 2; ring.position.y = 0.16; g.add(ring);
+      const log1 = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 2.2, 6), darkWoodMat);
+      log1.position.y = 0.35; log1.rotation.z = Math.PI / 2; g.add(log1);
+      const log2 = log1.clone(); log2.rotation.y = Math.PI / 2; g.add(log2);
+      const flame = new THREE.Mesh(new THREE.ConeGeometry(0.75, 1.7, 7), new THREE.MeshBasicMaterial({ color: '#fb923c' }));
+      flame.position.y = 1.0; g.add(flame);
+    } else if (type === 'cannon') {
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.7, 0.6, 8), darkWoodMat);
+      base.position.y = 0.35; base.castShadow = true; g.add(base);
+      turret = new THREE.Group();
+      turret.position.y = 1.15;
+      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.7, 2.5, 10), new THREE.MeshStandardMaterial({ color: '#334155', metalness: 0.7, roughness: 0.35 }));
+      barrel.rotation.x = Math.PI / 2; barrel.position.z = 0.55; barrel.castShadow = true; turret.add(barrel);
+      const wheelL = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 0.25, 10), darkWoodMat);
+      wheelL.rotation.z = Math.PI / 2; wheelL.position.set(-0.9, -0.35, 0); turret.add(wheelL);
+      const wheelR = wheelL.clone(); wheelR.position.x = 0.9; turret.add(wheelR);
+      g.add(turret);
+    } else if (type === 'archer_tower') {
+      // Wooden watchtower on stilts (Photo 1!)
+      const legMat = darkWoodMat;
+      [[-1.1,-1.1],[1.1,-1.1],[-1.1,1.1],[1.1,1.1]].forEach(([lx,lz]) => {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.35, 3.8, 0.35), legMat);
+        leg.position.set(lx, 1.9, lz); leg.castShadow = true; g.add(leg);
+      });
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.4, 3.0), woodMat);
+      deck.position.y = 3.8; deck.castShadow = true; g.add(deck);
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.8, 0.22), darkWoodMat);
+      rail.position.set(0, 4.35, 1.38); g.add(rail);
+      const archer = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.3, 6), new THREE.MeshStandardMaterial({ color: '#ec4899' }));
+      archer.position.y = 4.6; g.add(archer);
+    } else if (type === 'mortar') {
+      const pad = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.9, 0.7, 10), stoneMat);
+      pad.position.y = 0.35; pad.castShadow = true; g.add(pad);
+      turret = new THREE.Group(); turret.position.y = 1.2;
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.7, 1.7, 10), new THREE.MeshStandardMaterial({ color: '#1e293b', metalness: 0.65 }));
+      bowl.rotation.x = -0.35; bowl.castShadow = true; turret.add(bowl);
+      g.add(turret);
+    } else if (type === 'builder_hall') {
+      const base = new THREE.Mesh(new THREE.BoxGeometry(w * 0.84, 2.8, h * 0.78), new THREE.MeshStandardMaterial({ map: STONE_PBR.map, bumpMap: STONE_PBR.bump, bumpScale: 0.14, color: '#334155', roughness: 0.88 }));
+      base.position.y = 1.4; base.castShadow = true; base.receiveShadow = true; g.add(base);
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(w * 0.64, 2.6, 4), new THREE.MeshStandardMaterial({ color: '#0ea5e9', emissive: '#0369a1', emissiveIntensity: 0.45, roughness: 0.35 }));
+      roof.position.y = 4.05; roof.rotation.y = Math.PI / 4; roof.castShadow = true; g.add(roof);
+      const door = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.7, 0.3), new THREE.MeshBasicMaterial({ color: '#fde047' }));
+      door.position.set(0, 0.9, h * 0.39); g.add(door);
+    } else if (type === 'star_lab') {
+      const lab = new THREE.Mesh(new THREE.BoxGeometry(w * 0.78, 2.2, h * 0.78), new THREE.MeshStandardMaterial({ color: '#312e81', roughness: 0.65 }));
+      lab.position.y = 1.1; lab.castShadow = true; g.add(lab);
+      const orb = new THREE.Mesh(new THREE.SphereGeometry(1.05, 14, 12), new THREE.MeshBasicMaterial({ color: '#38bdf8' }));
+      orb.position.y = 2.9; g.add(orb);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(1.35, 0.12, 8, 20), new THREE.MeshBasicMaterial({ color: '#e879f9' }));
+      ring.position.y = 2.9; ring.rotation.x = 1.1; g.add(ring);
+    } else if (type === 'clock_tower') {
+      const tow = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.6, 5.2, 8), new THREE.MeshStandardMaterial({ map: STONE_PBR.map, color: '#475569', roughness: 0.85 }));
+      tow.position.y = 2.6; tow.castShadow = true; g.add(tow);
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(1.7, 2.2, 8), new THREE.MeshStandardMaterial({ color: '#0284c7', emissive: '#0c4a6e', emissiveIntensity: 0.4 }));
+      cap.position.y = 6.2; g.add(cap);
+      const dial = new THREE.Mesh(new THREE.CircleGeometry(0.9, 16), new THREE.MeshBasicMaterial({ color: '#fef08a' }));
+      dial.position.set(0, 3.8, 1.48); g.add(dial);
+    } else if (type === 'gem_mine') {
+      const pit = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.9, 0.8, 8), new THREE.MeshStandardMaterial({ map: STONE_PBR.map, color: '#475569' }));
+      pit.position.y = 0.4; pit.castShadow = true; g.add(pit);
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(1.15, 0), new THREE.MeshPhysicalMaterial({ color: '#4ade80', emissive: '#16a34a', emissiveIntensity: 0.65, clearcoat: 1.0, roughness: 0.1 }));
+      gem.position.y = 1.8; gem.castShadow = true; g.add(gem);
+    } else if (type === 'double_cannon') {
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.75, 0.7, 8), new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.8 }));
+      base.position.y = 0.35; base.castShadow = true; g.add(base);
+      turret = new THREE.Group(); turret.position.y = 1.2;
+      const bMat = new THREE.MeshStandardMaterial({ color: '#1e293b', metalness: 0.85, roughness: 0.3 });
+      [-0.55, 0.55].forEach(bx => {
+        const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.5, 2.7, 10), bMat);
+        bar.rotation.x = Math.PI / 2; bar.position.set(bx, 0, 0.6); bar.castShadow = true; turret.add(bar);
+      });
+      g.add(turret);
+    } else if (type === 'crusher') {
+      const base = new THREE.Mesh(new THREE.BoxGeometry(w * 0.82, 0.8, h * 0.82), new THREE.MeshStandardMaterial({ map: STONE_PBR.map, color: '#475569' }));
+      base.position.y = 0.4; base.castShadow = true; g.add(base);
+      const block = new THREE.Mesh(new THREE.BoxGeometry(w * 0.62, 1.6, h * 0.62), new THREE.MeshStandardMaterial({ color: '#64748b', metalness: 0.5, roughness: 0.4 }));
+      block.position.y = 1.8; block.castShadow = true; g.add(block);
+    } else if (type === 'wall') {
+      // Iconic wooden stake wall (Lv1) upgrading to stone/blue/gold!
+      const wc = ['', '#b47436', '#78716c', '#64748b', '#3b82f6', '#f59e0b'];
+      const wMat = new THREE.MeshStandardMaterial({ color: wc[level] || '#b47436', roughness: 0.8 });
+      const seg = new THREE.Mesh(new THREE.BoxGeometry(TILE - 0.1, 1.75 + level * 0.15, TILE - 0.1), wMat);
+      seg.position.y = 0.9; seg.castShadow = true; seg.receiveShadow = true; g.add(seg);
+      // Pointed wooden stakes on top for Lv1
+      if (level === 1) {
+        [[-0.7,-0.7],[0.7,-0.7],[-0.7,0.7],[0.7,0.7]].forEach(([sx,sz]) => {
+          const stake = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.9, 5), wMat);
+          stake.position.set(sx, 2.05, sz); g.add(stake);
+        });
+      }
+    }
+    return { group: g, turret };
+  }
+
+  function rebuildVillageMeshes() {
+    while (buildingsGroup.children.length) buildingsGroup.remove(buildingsGroup.children[0]);
+    buildingMeshes.clear();
+    const list = viewMode === 'raid' ? raidBuildings : activeList();
+    for (const b of list) {
+      if (viewMode === 'raid' && b.hp <= 0) continue;
+      const def = BUILDING_DEFS[b.type];
+      const pos = gridToWorld(b.gx, b.gy, def.w, def.h);
+      const { group, turret } = createBuildingMesh(b.type, b.level, viewMode === 'raid');
+      group.position.set(pos.x, 0, pos.z);
+      buildingsGroup.add(group);
+      buildingMeshes.set(b.id, { group, turret, b });
+    }
+  }
+
+  // Placement ghost preview
+  const ghostGroup = new THREE.Group();
+  const ghostMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(5, 2.2, 5),
+    new THREE.MeshBasicMaterial({ color: '#4ade80', transparent: true, opacity: 0.48, wireframe: false })
+  );
+  ghostMesh.position.y = 1.1;
+  ghostGroup.add(ghostMesh);
+  ghostGroup.visible = false;
+  scene.add(ghostGroup);
+
+  // =========================================================================
+  // 3D PROTAGONIST + RIDEABLE GOLDEN PAL MOUNT (Inspired by Photo 2!)
+  // =========================================================================
+  const heroGroup = new THREE.Group();
+  scene.add(heroGroup);
+
+  // Golden-blue Pal Mount (inspired by Photo 2 foreground golden creature + glowing wings)
+  const mountGroup = new THREE.Group();
+  const palGold = new THREE.MeshStandardMaterial({ color: '#facc15', roughness: 0.5 });
+  const palBlue = new THREE.MeshStandardMaterial({ color: '#0284c7', emissive: '#0ea5e9', emissiveIntensity: 0.35 });
+  const mBody = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.95, 1.9), palGold);
+  mBody.position.y = 1.15; mBody.castShadow = true; mountGroup.add(mBody);
+  const mHead = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.85, 0.95), palGold);
+  mHead.position.set(0, 1.85, -1.0); mHead.castShadow = true; mountGroup.add(mHead);
+  const mCrest = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.95, 5), palBlue);
+  mCrest.position.set(0, 2.35, -0.75); mCrest.rotation.x = 0.45; mountGroup.add(mCrest);
+  // Ears
+  const mEarL = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.7, 5), palGold);
+  mEarL.position.set(-0.32, 2.45, -1.0); mountGroup.add(mEarL);
+  const mEarR = mEarL.clone(); mEarR.position.x = 0.32; mountGroup.add(mEarR);
+  // Legs
+  const mountLegs = [];
+  [[-0.4, -0.6], [0.4, -0.6], [-0.4, 0.6], [0.4, 0.6]].forEach(([lx, lz]) => {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.85, 0.3), palGold);
+    leg.position.set(lx, 0.42, lz); leg.castShadow = true; mountGroup.add(leg);
+    mountLegs.push(leg);
+  });
+  // Tail flame
+  const mTail = new THREE.Mesh(new THREE.ConeGeometry(0.35, 1.2, 6), palBlue);
+  mTail.position.set(0, 1.35, 1.25); mTail.rotation.x = -0.8; mountGroup.add(mTail);
+  heroGroup.add(mountGroup);
+
+  // Red-haired Explorer Protagonist (with legs, arms, hands, eyes, nose & mouth!)
+  const playerGroup = new THREE.Group();
+  const skinMat = new THREE.MeshStandardMaterial({ color: '#fed7aa', roughness: 0.7 });
+  const bootMat = new THREE.MeshStandardMaterial({ color: '#451a03', roughness: 0.85 });
+  const pantMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.85 });
+  const pLegL = new THREE.Group(); pLegL.position.set(-0.2, 0.55, 0);
+  const pLegLMesh = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.55, 0.28), pantMat);
+  pLegLMesh.position.y = -0.22; pLegLMesh.castShadow = true; pLegL.add(pLegLMesh);
+  const pBootL = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 0.36), bootMat);
+  pBootL.position.set(0, -0.5, -0.05); pLegL.add(pBootL);
+  playerGroup.add(pLegL);
+  const pLegR = pLegL.clone(); pLegR.position.x = 0.2; playerGroup.add(pLegR);
+
+  const pTorso = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.88, 0.48), new THREE.MeshStandardMaterial({ color: '#0284c7' }));
+  pTorso.position.y = 1.0; pTorso.castShadow = true; playerGroup.add(pTorso);
+  const pArmL = new THREE.Group(); pArmL.position.set(-0.5, 1.32, 0);
+  const pArmLMesh = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.62, 0.22), new THREE.MeshStandardMaterial({ color: '#0369a1' }));
+  pArmLMesh.position.y = -0.26; pArmLMesh.castShadow = true; pArmL.add(pArmLMesh);
+  const pHandL = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 8), skinMat);
+  pHandL.position.y = -0.6; pArmL.add(pHandL);
+  playerGroup.add(pArmL);
+  const pArmR = pArmL.clone(); pArmR.position.x = 0.5;
+  // Gleaming Steel Sword for Protagonist (clears obstacles & fights!)
+  const heroSword = new THREE.Group();
+  heroSword.position.set(0, -0.58, -0.1);
+  const sHilt = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.36, 6), new THREE.MeshStandardMaterial({ color: '#78350f' }));
+  heroSword.add(sHilt);
+  const sGuard = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.08, 0.1), new THREE.MeshStandardMaterial({ color: '#f59e0b', metalness: 0.85, roughness: 0.25 }));
+  sGuard.position.y = -0.16; heroSword.add(sGuard);
+  const sBlade = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.35, 0.05), new THREE.MeshStandardMaterial({ color: '#e2e8f0', metalness: 0.92, roughness: 0.18 }));
+  sBlade.position.set(0, -0.82, -0.02); sBlade.castShadow = true; heroSword.add(sBlade);
+  heroSword.rotation.x = Math.PI * 0.62;
+  pArmR.add(heroSword);
+  playerGroup.add(pArmR);
+
+  const pack = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.68, 0.32), new THREE.MeshStandardMaterial({ color: '#92400e' }));
+  pack.position.set(0, 1.02, 0.36); pack.castShadow = true; playerGroup.add(pack);
+
+  const pHead = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 12), skinMat);
+  pHead.position.y = 1.82; pHead.castShadow = true; playerGroup.add(pHead);
+  const pHair = new THREE.Mesh(new THREE.DodecahedronGeometry(0.45, 0), new THREE.MeshStandardMaterial({ color: '#ea580c' }));
+  pHair.position.set(0, 2.0, 0.08); pHair.castShadow = true; playerGroup.add(pHair);
+  // Eyes (facing -Z forward)
+  const eyeWMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+  const eyePMat = new THREE.MeshBasicMaterial({ color: '#0f172a' });
+  [-0.14, 0.14].forEach(ex => {
+    const ew = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 8), eyeWMat);
+    ew.position.set(ex, 1.84, -0.35); playerGroup.add(ew);
+    const ep = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), eyePMat);
+    ep.position.set(ex, 1.84, -0.41); playerGroup.add(ep);
+  });
+  // Nose
+  const pNose = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), new THREE.MeshStandardMaterial({ color: '#f5b884' }));
+  pNose.position.set(0, 1.76, -0.42); playerGroup.add(pNose);
+  // Smiling mouth
+  const pMouth = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.022, 6, 12, Math.PI), new THREE.MeshBasicMaterial({ color: '#7c2d12' }));
+  pMouth.position.set(0, 1.67, -0.38); pMouth.rotation.z = Math.PI; playerGroup.add(pMouth);
+  heroGroup.add(playerGroup);
+
+  // Position hero nicely facing the village & distant relic spire on the dirt path!
+  const hero = { x: 0, z: 24.5, yaw: 0, anim: 0, swing: 0 };
+  let camYaw = 0; // 0 looks North (-Z) toward village & spire!
+  let camPitch = 0.24;
+  let towerCamMode = false;
+  // Ambient drifting Clash of Clans Balloon in the sky (360 VR Raid vibe!)
+  const skyBalloon = new THREE.Group();
+  const blGas = new THREE.Mesh(new THREE.SphereGeometry(2.1, 14, 12), new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.6 }));
+  blGas.position.y = 2.6; blGas.castShadow = true; skyBalloon.add(blGas);
+  const blBand = new THREE.Mesh(new THREE.TorusGeometry(1.9, 0.25, 8, 16), new THREE.MeshStandardMaterial({ color: '#fde047' }));
+  blBand.rotation.x = Math.PI / 2; blBand.position.y = 2.6; skyBalloon.add(blBand);
+  const blBasket = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.9, 1.1), new THREE.MeshStandardMaterial({ map: WOOD_TEX }));
+  skyBalloon.add(blBasket);
+  skyBalloon.position.set(16, 15, -18);
+  scene.add(skyBalloon);
+  // Ambient warm smoke/fire puffs rising from Town Hall & Army Camp
+  const smokePuffs = [];
+  const smokeMat = new THREE.MeshBasicMaterial({ color: '#f8fafc', transparent: true, opacity: 0.42 });
+  for (let i = 0; i < 12; i++) {
+    const sp = new THREE.Mesh(new THREE.SphereGeometry(0.42 + (i % 3) * 0.22, 7, 6), smokeMat.clone());
+    scene.add(sp);
+    smokePuffs.push({ mesh: sp, t: i / 12, kind: i < 6 ? 'th' : 'camp' });
+  }
+
+  function syncHeroMountVisual() {
+    mountGroup.visible = isMounted;
+    playerGroup.position.y = isMounted ? 1.15 : 0;
+    document.getElementById('mountLbl').textContent = isMounted ? 'Dismount' : 'Mount';
+  }
+  syncHeroMountVisual();
+
+  // Helper Pals & Camp Troops & Projectiles & Raid Units
+  const unitGroup = new THREE.Group();
+  scene.add(unitGroup);
+  const helpers = [];
+  const villagers = [];
+  const activeBuilders = [];
+  const marchingTroops = [];
+
+  function makeHumanoid(shirtCol, hatCol, hasHammer = false, scale = 1.0) {
+    const g = new THREE.Group();
+    const sk = new THREE.MeshStandardMaterial({ color: '#fed7aa', roughness: 0.7 });
+    const legL = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.54, 0.24), new THREE.MeshStandardMaterial({ color: '#1e293b' }));
+    legL.position.set(-0.16, 0.27, 0); legL.castShadow = true; g.add(legL);
+    const legR = legL.clone(); legR.position.x = 0.16; g.add(legR);
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.84, 0.42), new THREE.MeshStandardMaterial({ color: shirtCol }));
+    torso.position.y = 0.94; torso.castShadow = true; g.add(torso);
+    const armL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.58, 0.18), sk);
+    armL.position.set(-0.44, 0.94, 0); g.add(armL);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.38, 12, 10), sk);
+    head.position.y = 1.72; head.castShadow = true; g.add(head);
+    // Eyes, nose & smile facing -Z
+    [-0.12, 0.12].forEach(ex => {
+      const ew = new THREE.Mesh(new THREE.SphereGeometry(0.065, 6, 6), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
+      ew.position.set(ex, 1.74, -0.32); g.add(ew);
+      const ep = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 6), new THREE.MeshBasicMaterial({ color: '#0f172a' }));
+      ep.position.set(ex, 1.74, -0.37); g.add(ep);
+    });
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.048, 6, 6), new THREE.MeshStandardMaterial({ color: '#f5b884' }));
+    nose.position.set(0, 1.67, -0.38); g.add(nose);
+    const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.018, 6, 10, Math.PI), new THREE.MeshBasicMaterial({ color: '#7c2d12' }));
+    mouth.position.set(0, 1.59, -0.34); mouth.rotation.z = Math.PI; g.add(mouth);
+
+    const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.4, 0.22, 8), new THREE.MeshStandardMaterial({ color: hatCol }));
+    hat.position.y = 1.99; g.add(hat);
+    const armR = new THREE.Group(); armR.position.set(0.44, 1.2, 0);
+    const armM = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.56, 0.18), sk);
+    armM.position.y = -0.22; armR.add(armM);
+    if (hasHammer) {
+      const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.65, 6), new THREE.MeshStandardMaterial({ color: '#78350f' }));
+      handle.position.set(0, -0.45, -0.2); handle.rotation.x = Math.PI / 2; armR.add(handle);
+      const hHead = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.24, 0.2), new THREE.MeshStandardMaterial({ color: hatCol === '#0ea5e9' ? '#38bdf8' : '#64748b', metalness: 0.75 }));
+      hHead.position.set(0, -0.45, -0.5); armR.add(hHead);
+    }
+    g.add(armR);
+    g.scale.set(scale, scale, scale);
+    return { g, legL, legR, armR };
+  }
+
+  // Sculpted Clash of Clans style 3D Troop Models (Day + Night Base!)
+  function makeCoCTroopMesh(type) {
+    const sk = new THREE.MeshStandardMaterial({ color: '#f5cfa0', roughness: 0.7 });
+    let g, legL, legR, armR;
+    if (type === 'brawler' || type === 'raged_barb') {
+      const h = makeHumanoid('#e7be91', '#facc15', false, 1.04); // Bare muscular chest + blond hair
+      g = h.g; legL = h.legL; legR = h.legR; armR = h.armR;
+      // Iconic blond mustache
+      const stache = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.1, 0.12), new THREE.MeshStandardMaterial({ color: '#facc15' }));
+      stache.position.set(0, 1.63, -0.37); g.add(stache);
+      // Brown leather kilt
+      const kilt = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.46, 0.34, 8), new THREE.MeshStandardMaterial({ color: '#78350f' }));
+      kilt.position.y = 0.54; g.add(kilt);
+      // Steel broadsword in right hand
+      const sword = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.95, 0.06), new THREE.MeshStandardMaterial({ color: '#e2e8f0', metalness: 0.9, roughness: 0.2 }));
+      sword.position.set(0, -0.22, -0.42); sword.rotation.x = -0.8; armR.add(sword);
+      if (type === 'raged_barb') {
+        const aura = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.08, 6, 18), new THREE.MeshBasicMaterial({ color: '#c084fc' }));
+        aura.rotation.x = Math.PI / 2; aura.position.y = 0.12; g.add(aura);
+      }
+    } else if (type === 'archer' || type === 'sneaky_archer') {
+      const isNight = type === 'sneaky_archer';
+      const h = makeHumanoid(isNight ? '#065f46' : '#22c55e', isNight ? '#064e3b' : '#ec4899', false, 0.98);
+      g = h.g; legL = h.legL; legR = h.legR; armR = h.armR;
+      // Iconic pink/hooded cape
+      const cape = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.72, 0.12), new THREE.MeshStandardMaterial({ color: isNight ? '#064e3b' : '#ec4899' }));
+      cape.position.set(0, 0.92, 0.26); g.add(cape);
+      // Curved wooden bow
+      const bow = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.045, 6, 14, Math.PI), new THREE.MeshStandardMaterial({ color: '#92400e' }));
+      bow.rotation.y = Math.PI / 2; bow.position.set(0, -0.2, -0.32); armR.add(bow);
+    } else if (type === 'golem' || type === 'boxer_giant') {
+      const h = makeHumanoid('#78350f', '#d97706', false, 1.38); // Oversized bulky Giant!
+      g = h.g; legL = h.legL; legR = h.legR; armR = h.armR;
+      const beard = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.26, 0.22), new THREE.MeshStandardMaterial({ color: '#c2410c' }));
+      beard.position.set(0, 1.54, -0.34); g.add(beard);
+      if (type === 'boxer_giant') {
+        const gloveMat = new THREE.MeshStandardMaterial({ color: '#475569', metalness: 0.75, roughness: 0.35 });
+        const glL = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), gloveMat);
+        glL.position.set(-0.46, 0.62, -0.1); g.add(glL);
+        const glR = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), gloveMat);
+        glR.position.set(0, -0.5, -0.12); armR.add(glR);
+      }
+    } else if (type === 'mage' || type === 'night_witch') {
+      const isNight = type === 'night_witch';
+      const h = makeHumanoid(isNight ? '#581c87' : '#2563eb', isNight ? '#3b0764' : '#1d4ed8', false, 1.04);
+      g = h.g; legL = h.legL; legR = h.legR; armR = h.armR;
+      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), new THREE.MeshBasicMaterial({ color: isNight ? '#e879f9' : '#38bdf8' }));
+      orb.position.set(0, -0.42, -0.28); armR.add(orb);
+      if (isNight) {
+        const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 1.4, 6), new THREE.MeshStandardMaterial({ color: '#475569' }));
+        staff.position.set(0, -0.1, -0.28); armR.add(staff);
+      }
+    } else {
+      // Beta Minion (flying winged blue-violet imp!)
+      g = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 10), new THREE.MeshStandardMaterial({ color: '#38bdf8', emissive: '#0369a1', emissiveIntensity: 0.35 }));
+      body.position.y = 1.85; body.castShadow = true; g.add(body);
+      const wingMat = new THREE.MeshStandardMaterial({ color: '#0284c7', side: THREE.DoubleSide });
+      const wL = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.45), wingMat);
+      wL.position.set(-0.55, 1.95, 0.1); wL.rotation.y = 0.4; g.add(wL);
+      const wR = wL.clone(); wR.position.x = 0.55; wR.rotation.y = -0.4; g.add(wR);
+      legL = wL; legR = wR; armR = body;
+    }
+    return { g, legL, legR, armR };
+  }
+
+  function initVillagersAndBuilders() {
+    villagers.forEach(v => unitGroup.remove(v.mesh)); villagers.length = 0;
+    activeBuilders.forEach(b => unitGroup.remove(b.mesh)); activeBuilders.length = 0;
+    const isNight = state.activeBase === 'night';
+    // 5 Casual CoC Villagers wandering around the village!
+    const vCols = isNight ? ['#38bdf8', '#c084fc', '#94a3b8', '#60a5fa', '#a78bfa'] : ['#ec4899', '#22c55e', '#f97316', '#eab308', '#f472b6'];
+    vCols.forEach((col, i) => {
+      const h = makeHumanoid(col, isNight ? '#1e293b' : '#78350f', false, 1.04);
+      h.g.position.set(-10 + i * 5, 0, -6 + (i % 2) * 12);
+      unitGroup.add(h.g);
+      villagers.push({ mesh: h.g, limbs: h, x: h.g.position.x, z: h.g.position.z, tx: 0, tz: 0, wait: 1 + i * 0.6 });
+    });
+    // Builders (2 Home Village Builders with yellow hats, or 2 Night Base Master Builders with glowing blue hammers!)
+    const bCount = isNight ? 2 : Math.max(1, getBuildersTotal());
+    for (let i = 0; i < Math.min(bCount, 4); i++) {
+      const h = makeHumanoid(isNight ? '#0f172a' : '#2563eb', isNight ? '#0ea5e9' : '#facc15', true, 1.02);
+      h.g.position.set((i - 0.5) * 4, 0, -5);
+      unitGroup.add(h.g);
+      activeBuilders.push({ mesh: h.g, limbs: h, x: h.g.position.x, z: h.g.position.z, bob: 0 });
+    }
+  }
+
+  function spawnMarchingTroop(troopType) {
+    const list = activeList();
+    const barracks = list.find(b => b.type === 'barracks' || b.type === 'star_lab') || list[0];
+    const camp = list.find(b => b.type === 'army_camp') || list[0];
+    const bPos = gridToWorld(barracks.gx, barracks.gy, BUILDING_DEFS[barracks.type].w, BUILDING_DEFS[barracks.type].h);
+    const cPos = gridToWorld(camp.gx, camp.gy, BUILDING_DEFS[camp.type].w, BUILDING_DEFS[camp.type].h);
+    const h = makeCoCTroopMesh(troopType);
+    h.g.position.set(bPos.x, 0, bPos.z + 2.2);
+    unitGroup.add(h.g);
+    marchingTroops.push({
+      mesh: h.g, limbs: h, x: bPos.x, z: bPos.z + 2.2,
+      tx: cPos.x + (Math.random() - 0.5) * 3.8,
+      tz: cPos.z + (Math.random() - 0.5) * 3.8,
+      arrived: false
+    });
+  }
+  const projGroup = new THREE.Group();
+  scene.add(projGroup);
+  let projectiles = [];
+  let raidTroops = [];
+  let raidBuildings = [];
+  let raiders = [];
+
+  function initHelpers() {
+    helpers.forEach(h => unitGroup.remove(h.mesh));
+    helpers.length = 0;
+    const cols = ['#f97316', '#38bdf8', '#f472b6', '#4ade80'];
+    const cnt = Math.max(3, countBuildings('builder_hut') + 1);
+    for (let i = 0; i < cnt; i++) {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 8), new THREE.MeshStandardMaterial({ color: cols[i % cols.length] }));
+      body.position.y = 0.55; body.castShadow = true; g.add(body);
+      const earL = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.45, 5), body.material);
+      earL.position.set(-0.32, 1.1, 0); g.add(earL);
+      const earR = earL.clone(); earR.position.x = 0.32; g.add(earR);
+      g.position.set((Math.random() - 0.5) * 16, 0, (Math.random() - 0.5) * 16);
+      unitGroup.add(g);
+      helpers.push({ mesh: g, x: g.position.x, z: g.position.z, tx: 0, tz: 0, wait: 1 });
+    }
+  }
+
+  // =========================================================================
+  // GAME LOGIC HELPERS
+  // =========================================================================
+  function activeList() { return state.activeBase === 'night' ? (state.nightBuildings || []) : state.buildings; }
+  function getTH() {
+    const t = state.activeBase === 'night' ? 'builder_hall' : 'town_hall';
+    const th = activeList().find(b => b.type === t) || state.buildings.find(b => b.type === 'town_hall');
+    return th ? th.level : 1;
+  }
+  function countBuildings(type) { return state.buildings.filter(b => b.type === type).length; }
+  function getMaxStorage(res) {
+    let total = 500 + BUILDING_DEFS.town_hall.storageBonus[getTH()];
+    const t = res === 'gold' ? 'gold_storage' : 'elixir_storage';
+    for (const b of state.buildings) if (b.type === t) total += BUILDING_DEFS[t].bonus[b.level] || 0;
+    return total;
+  }
+  function getBuildersTotal() { return Math.max(1, countBuildings('builder_hut')); }
+  function getBuildersBusy() { return state.buildings.filter(b => b.upgradeLeft > 0).length; }
+  function getArmyHousingUsed(a = activeArmy()) {
+    const defs = activeTroopDefs();
+    let s = 0; for (const [k, v] of Object.entries(a)) if (defs[k]) s += (defs[k].housing || 1) * v; return s;
+  }
+  function getArmyHousingMax() {
+    let s = 8; for (const b of state.buildings) if (b.type === 'army_camp') s += BUILDING_DEFS.army_camp.housing[b.level] || 0; return s;
+  }
+  function getMaxBarracksLevel() {
+    let m = 0; for (const b of state.buildings) if (b.type === 'barracks' && b.level > m) m = b.level; return m;
+  }
+  function addResource(res, amt) {
+    const mx = getMaxStorage(res), prev = state[res];
+    state[res] = Math.min(mx, prev + amt);
+    return Math.round(state[res] - prev);
+  }
+  function getBaseMaxStats() {
+    const th = getTH();
+    let total = 0, done = 0; const missing = [];
+    for (const [type, def] of Object.entries(BUILDING_DEFS)) {
+      if (type === 'town_hall') continue;
+      const rc = def.maxCount[th] || 0, rl = def.maxLevel[th] || 0;
+      if (rc <= 0) continue;
+      const placed = state.buildings.filter(b => b.type === type);
+      total += rc * rl;
+      let td = 0; placed.forEach(b => td += Math.min(b.level, rl));
+      done += Math.min(td, rc * rl);
+      if (placed.length < rc) missing.push(`Place ${def.name} (${placed.length}/${rc})`);
+      else {
+        const um = placed.filter(b => b.level < rl).length;
+        if (um > 0) missing.push(`Max ${def.name} (${um} left → Lv ${rl})`);
+      }
+    }
+    const pct = total > 0 ? Math.round((done / total) * 100) : 100;
+    return { done, total, pct, isMaxed: pct >= 100, missing };
+  }
+  function resolveCollisions(x, z, radius = 0.72) {
+    let rx = x, rz = z;
+    const list = viewMode === 'raid' ? raidBuildings.filter(b => b.hp > 0) : activeList();
+    for (const b of list) {
+      const def = BUILDING_DEFS[b.type];
+      if (!def) continue;
+      const pos = gridToWorld(b.gx, b.gy, def.w, def.h);
+      const hw = (def.w * TILE) / 2 - 0.1 + radius;
+      const hh = (def.h * TILE) / 2 - 0.1 + radius;
+      const dx = rx - pos.x, dz = rz - pos.z;
+      if (Math.abs(dx) < hw && Math.abs(dz) < hh) {
+        const ox = hw - Math.abs(dx), oz = hh - Math.abs(dz);
+        if (ox < oz) rx += dx >= 0 ? ox : -ox;
+        else rz += dz >= 0 ? oz : -oz;
+      }
+    }
+    return { x: rx, z: rz };
+  }
+
+  function isAreaFree(gx, gy, w, h) {
+    if (gx < 1 || gy < 1 || gx + w > GRID - 1 || gy + h > GRID - 1) return false;
+    for (const b of state.buildings) {
+      const def = BUILDING_DEFS[b.type];
+      if (gx < b.gx + def.w && gx + w > b.gx && gy < b.gy + def.h && gy + h > b.gy) return false;
+    }
+    return true;
+  }
+  function addToast(msg) {
+    const w = document.getElementById('toastWrap');
+    const el = document.createElement('div');
+    el.className = 'toast'; el.textContent = msg; w.appendChild(el);
+    setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.25s'; setTimeout(() => el.remove(), 260); }, 2300);
+  }
+  function applyBaseAtmosphere() {
+    const isNight = state.activeBase === 'night';
+    scene.background = new THREE.Color(isNight ? '#0c1524' : '#6a9ec7');
+    scene.fog = new THREE.FogExp2(isNight ? '#0f2036' : '#c4d3de', isNight ? 0.0085 : 0.0068);
+    skyDome.visible = !isNight;
+    sunDisc.visible = !isNight;
+    nightSkyGroup.visible = isNight;
+    dayMountainJungleGroup.visible = !isNight;
+    nightPineJungleGroup.visible = isNight;
+    sun.color.set(isNight ? '#a7c2e0' : '#ffe8c6');
+    sun.intensity = isNight ? 0.92 : 1.95;
+    hemi.color.set(isNight ? '#38bdf8' : '#9ec5eb');
+    hemi.groundColor.set(isNight ? '#0f172a' : '#3b4a26');
+    hemi.intensity = isNight ? 0.55 : 0.72;
+    innerSquare.material.color.set(isNight ? '#273c42' : '#9ab078');
+    groundMat.color.set(isNight ? '#284548' : '#ffffff');
+    document.getElementById('sailLbl').textContent = isNight ? 'Main Base' : 'Night Base';
+  }
+
+  let sailing = false;
+  function sailSwitchBase() {
+    if (sailing) return;
+    if (viewMode !== 'village') return addToast('Finish your battle before sailing!');
+    sailing = true;
+    const toNight = state.activeBase !== 'night';
+    const ov = document.getElementById('sailOverlay');
+    document.getElementById('sailText').textContent = toNight ? '🌙 Sailing to Night Base...' : '☀️ Returning to Main Village...';
+    ov.classList.add('show');
+    sfx('mount');
+    setTimeout(() => {
+      state.activeBase = toNight ? 'night' : 'day';
+      hero.x = 0; hero.z = HALF + 4.5; camYaw = 0;
+      closeDrawer();
+      applyBaseAtmosphere();
+      rebuildVillageMeshes();
+      marchingTroops.forEach(m => unitGroup.remove(m.mesh)); marchingTroops.length = 0;
+      initVillagersAndBuilders();
+      saveState(); updateHUD();
+      setTimeout(() => {
+        ov.classList.remove('show');
+        sailing = false;
+        addToast(toNight ? '🌙 Welcome to your Night Base (Builder Base)!' : '☀️ Welcome back to your Main Village!');
+      }, 420);
+    }, 520);
+  }
+
+  function updateHUD() {
+    const th = getTH(), st = getBaseMaxStats();
+    document.getElementById('thLabel').textContent = state.activeBase === 'night' ? `BH ${th}` : `TH ${th}`;
+    document.getElementById('thPct').textContent = st.isMaxed ? 'MAX!' : `${st.pct}%`;
+    document.getElementById('btnTH').classList.toggle('maxed', st.isMaxed);
+    const gm = getMaxStorage('gold'), em = getMaxStorage('elixir');
+    document.getElementById('goldVal').textContent = Math.floor(state.gold).toLocaleString();
+    document.getElementById('goldBar').style.width = `${Math.min(100, (state.gold / gm) * 100)}%`;
+    document.getElementById('elixirVal').textContent = Math.floor(state.elixir).toLocaleString();
+    document.getElementById('elixirBar').style.width = `${Math.min(100, (state.elixir / em) * 100)}%`;
+    document.getElementById('maxCapText').textContent = `Max: ${gm.toLocaleString()} / ${em.toLocaleString()}`;
+    document.getElementById('builderVal').textContent = `${getBuildersBusy()}/${getBuildersTotal()}`;
+    document.getElementById('armyVal').textContent = `${getArmyHousingUsed()}/${getArmyHousingMax()}`;
+    document.getElementById('trophyVal').textContent = state.trophies;
+    document.getElementById('heroLv').textContent = th;
+  }
+
+  // =========================================================================
+  // BUILDING & COLLECT ACTIONS
+  // =========================================================================
+  function startPlaceBuilding(type) {
+    const def = BUILDING_DEFS[type];
+    const th = getTH();
+    if (countBuildings(type) >= (def.maxCount[th] || 0)) { sfx('error'); return addToast(`Max ${def.name} for TH ${th}!`); }
+    const cost = def.costs[1] || 0;
+    if (state[def.res] < cost) { sfx('error'); return addToast(`Need ${cost} ${def.res}!`); }
+    if (getBuildersBusy() >= getBuildersTotal()) { sfx('error'); return addToast('All builders busy!'); }
+    placingType = type; closeDrawer();
+    ghostMesh.geometry = new THREE.BoxGeometry(def.w * TILE - 0.15, type === 'wall' ? 1.9 : 2.5, def.h * TILE - 0.15);
+    ghostMesh.position.y = type === 'wall' ? 0.95 : 1.25;
+    ghostGroup.visible = true;
+    document.getElementById('modeBannerText').textContent = `Move in front of spot & click Place (${def.name})`;
+    document.getElementById('modeBanner').classList.add('show');
+  }
+  function getAimGridTile() {
+    const def = BUILDING_DEFS[placingType];
+    const ax = hero.x - Math.sin(camYaw) * 6.5;
+    const az = hero.z - Math.cos(camYaw) * 6.5;
+    const gx = Math.round((ax + HALF) / TILE - def.w / 2);
+    const gy = Math.round((az + HALF) / TILE - def.h / 2);
+    return { gx, gy, ok: isAreaFree(gx, gy, def.w, def.h) };
+  }
+  function confirmPlaceBuilding() {
+    if (!placingType) return;
+    const def = BUILDING_DEFS[placingType];
+    const { gx, gy, ok } = getAimGridTile();
+    if (movingBuilding) {
+      movingBuilding.gx = gx; movingBuilding.gy = gy;
+      movingBuilding = null; placingType = null; ghostGroup.visible = false;
+      document.getElementById('modeBanner').classList.remove('show');
+      sfx('place'); rebuildVillageMeshes(); saveState();
+      return addToast(`Moved ${def.name}!`);
+    }
+    if (!ok) { sfx('error'); return addToast('Space blocked! Move onto open green grass.'); }
+    const cost = def.costs[1] || 0;
+    state[def.res] -= cost;
+    activeList().push({
+      id: state.nextId++, type: placingType, gx, gy, level: 1,
+      stored: 0, upgradeLeft: def.times[1] || 2, upgradeTotal: def.times[1] || 2, cooldown: 0
+    });
+    sfx('place');
+    addToast(`Placed ${def.name}!`);
+    rebuildVillageMeshes();
+    if (placingType === 'builder_hut') initHelpers();
+    if (placingType !== 'wall' || countBuildings('wall') >= def.maxCount[getTH()] || state.gold < cost) {
+      placingType = null; ghostGroup.visible = false;
+      document.getElementById('modeBanner').classList.remove('show');
+    }
+    saveState(); updateHUD();
+  }
+  function upgradeBuilding(b) {
+    const def = BUILDING_DEFS[b.type], th = getTH();
+    if (b.upgradeLeft > 0) return addToast('Already upgrading! Press E nearby to boost.');
+    if (b.type === 'town_hall' || b.type === 'builder_hall') {
+      if (b.level >= MAX_TH) return addToast('Already MAX level!');
+      if (state.requireMaxToUpgradeTH && !getBaseMaxStats().isMaxed) { sfx('error'); return addToast('Max your base first!'); }
+    } else if (b.level >= (def.maxLevel[th] || 1)) {
+      sfx('error'); return addToast(`Upgrade Town Hall to TH ${th + 1} first!`);
+    }
+    const cost = def.costs[b.level + 1] || 500;
+    if (state[def.res] < cost) { sfx('error'); return addToast(`Need ${cost} ${def.res}!`); }
+    if (getBuildersBusy() >= getBuildersTotal()) { sfx('error'); return addToast('All builders busy!'); }
+    state[def.res] -= cost;
+    b.upgradeTotal = def.times[b.level + 1] || 8;
+    b.upgradeLeft = b.upgradeTotal;
+    sfx('place'); saveState(); updateHUD();
+    if (drawerMode === 'th') openTHDrawer();
+    else if (drawerMode === 'building') openBuildingDrawer(b);
+  }
+  function completeUpgrade(b) {
+    const def = BUILDING_DEFS[b.type];
+    if (!(b.level === 1 && b.upgradeTotal === def.times[1] && b.type !== 'town_hall')) b.level++;
+    b.upgradeTotal = 0;
+    sfx('upgrade');
+    addToast(`🎉 ${def.name} Lv ${b.level} complete!`);
+    rebuildVillageMeshes();
+    saveState(); updateHUD();
+    if (drawerMode === 'th') openTHDrawer();
+    else if (drawerMode === 'building' && selectedId === b.id) openBuildingDrawer(b);
+  }
+  function collectAll() {
+    let g = 0, e = 0;
+    for (const b of state.buildings) {
+      if (b.stored >= 1) {
+        if (b.type === 'gold_mine') { const a = addResource('gold', Math.floor(b.stored)); g += a; b.stored -= a; }
+        else if (b.type === 'elixir_collector') { const a = addResource('elixir', Math.floor(b.stored)); e += a; b.stored -= a; }
+      }
+    }
+    if (g || e) { sfx(g >= e ? 'gold' : 'elixir'); addToast(`Collected +${g} 🪙 Gold, +${e} 💧 Elixir!`); saveState(); updateHUD(); }
+    else addToast('Collectors are refilling—harvest glowing crystals outside!');
+  }
+
+  function heroInteract() {
+    hero.swing = 0.35;
+    if (viewMode === 'raid') {
+      let hit = false;
+      for (const b of raidBuildings) {
+        if (b.hp <= 0) continue;
+        if (Math.hypot(b.wx - hero.x, b.wz - hero.z) < 6.8) {
+          damageRaidBuilding(b, 42 + getTH() * 12); sfx('hit'); hit = true; break;
+        }
+      }
+      if (!hit) addToast('Move closer to an enemy building to strike!');
+      return;
+    }
+    if (viewMode === 'defend') {
+      for (const r of raiders) {
+        if (r.hp > 0 && Math.hypot(r.x - hero.x, r.z - hero.z) < 6.5) {
+          r.hp -= 55 + getTH() * 12; sfx('hit'); addToast('Hit raider!'); return;
+        }
+      }
+      return;
+    }
+    if (activePromptTarget) {
+      if (activePromptTarget.kind === 'ship') { sailSwitchBase(); return; }
+      if (activePromptTarget.kind === 'obstacle') {
+        const o = activePromptTarget.obj;
+        o.hp -= 55; sfx('hit');
+        o.mesh.rotation.z += 0.14;
+        if (o.hp <= 0) {
+          o.cleared = true; obsGroup.remove(o.mesh);
+          const reward = 50 + getTH() * 20;
+          const got = addResource(Math.random() < 0.5 ? 'gold' : 'elixir', reward);
+          sfx('gold'); addToast(`Cleared ${o.kind}! +${got} loot!`);
+          saveState(); updateHUD();
+        } else {
+          addToast(`Slashed ${o.kind}! Hit again to clear.`);
+        }
+        return;
+      }
+      if (activePromptTarget.kind === 'wild') {
+        const n = activePromptTarget.obj;
+        n.hp -= 50; sfx('hit');
+        if (n.hp <= 0) {
+          n.respawn = 16; n.hp = 100; n.mesh.visible = false;
+          const got = addResource(n.res, 55 + getTH() * 25);
+          sfx(n.res); addToast(`Harvested +${got} ${n.res === 'gold' ? '🪙' : '💧'}!`);
+          saveState(); updateHUD();
+        }
+      } else if (activePromptTarget.kind === 'building') {
+        const b = activePromptTarget.obj;
+        if (b.upgradeLeft > 0) {
+          b.upgradeLeft = Math.max(0, b.upgradeLeft - 3); sfx('place');
+          if (b.upgradeLeft <= 0) completeUpgrade(b);
+        } else if ((b.type === 'gold_mine' || b.type === 'elixir_collector') && b.stored >= 10) {
+          const res = b.type === 'gold_mine' ? 'gold' : 'elixir';
+          const got = addResource(res, Math.floor(b.stored)); b.stored -= got;
+          sfx(res); addToast(`+${got} ${res === 'gold' ? '🪙' : '💧'}!`);
+          saveState(); updateHUD();
+        } else {
+          openBuildingDrawer(b);
+        }
+      }
+    }
+  }
+
+  // =========================================================================
+  // RAID & DEFEND MODES (True 3D Battles!)
+  // =========================================================================
+  function startRaid() {
+    if (Object.values(activeArmy()).reduce((a, b) => a + b, 0) <= 0) {
+      sfx('error'); openTroopsDrawer(); return addToast('Train troops first!');
+    }
+    closeDrawer(); viewMode = 'raid'; placingType = null; ghostGroup.visible = false;
+    document.getElementById('modeBanner').classList.remove('show');
+    const th = getTH();
+    raidBuildings = [];
+    let eid = 5000;
+    const addE = (type, gx, gy, lvl) => {
+      const def = BUILDING_DEFS[type];
+      const pos = gridToWorld(gx, gy, def.w, def.h);
+      const hp = Math.round((def.hp[lvl] || 280) * 0.8);
+      raidBuildings.push({ id: eid++, type, gx, gy, level: lvl, wx: pos.x, wz: pos.z, hp, maxHp: hp, cooldown: 0.4 });
+    };
+    addE('town_hall', 12, 12, th);
+    addE('gold_mine', 9, 12, Math.min(th + 1, 6));
+    addE('elixir_collector', 16, 12, Math.min(th + 1, 6));
+    addE('cannon', 12, 16, th);
+    if (th >= 2) { addE('archer_tower', 16, 9, Math.max(1, th - 1)); addE('cannon', 9, 9, Math.max(1, th - 1)); }
+    if (th >= 3) addE('mortar', 12, 9, Math.max(1, th - 2));
+    rebuildVillageMeshes();
+    clearCombatUnits();
+    hero.x = 0; hero.z = 21; camYaw = 0;
+    raidInfo = { timer: 90, pct: 0, stars: 0, lootG: 0, lootE: 0, thDestroyed: false, pool: { ...activeArmy() } };
+    selectedRaidTroop = Object.keys(raidInfo.pool).find(k => raidInfo.pool[k] > 0) || 'brawler';
+    document.getElementById('raidTitle').textContent = `⚔️ Raid TH ${th}`;
+    document.getElementById('raidHud').classList.add('show');
+    renderRaidBar();
+    document.getElementById('raidBar').classList.add('show');
+    addToast('Tap Raid troop button or click Deploy to spawn your army!');
+  }
+  function clearCombatUnits() {
+    raidTroops.forEach(t => unitGroup.remove(t.mesh)); raidTroops = [];
+    raiders.forEach(r => unitGroup.remove(r.mesh)); raiders = [];
+    projectiles.forEach(p => projGroup.remove(p.mesh)); projectiles = [];
+  }
+  function renderRaidBar() {
+    const bar = document.getElementById('raidBar'); bar.innerHTML = '';
+    for (const [k, def] of Object.entries(activeTroopDefs())) {
+      const cnt = raidInfo.pool[k] || 0;
+      if (cnt <= 0) continue;
+      const b = document.createElement('button');
+      b.className = 'troop-pick' + (selectedRaidTroop === k ? ' selected' : '');
+      b.textContent = `${def.icon} ${def.name} ×${cnt}`;
+      b.onclick = () => { selectedRaidTroop = k; deployRaidTroop(); };
+      bar.appendChild(b);
+    }
+  }
+  function deployRaidTroop() {
+    const k = selectedRaidTroop;
+    const defs = activeTroopDefs(), army = activeArmy();
+    if ((raidInfo.pool[k] || 0) <= 0) return;
+    const def = defs[k];
+    raidInfo.pool[k]--; army[k] = Math.max(0, (army[k] || 0) - 1);
+    const built = makeCoCTroopMesh(k);
+    const x = hero.x + (Math.random() - 0.5) * 4, z = hero.z - 2.5;
+    built.g.position.set(x, 0, z);
+    unitGroup.add(built.g);
+    raidTroops.push({ type: k, mesh: built.g, limbs: built, x, z, hp: def.hp, maxHp: def.hp, dmg: def.dmg, speed: def.speed, range: def.range, cd: 0 });
+    sfx('place'); renderRaidBar(); updateHUD();
+  }
+  function damageRaidBuilding(b, dmg) {
+    if (b.hp <= 0) return;
+    b.hp -= dmg;
+    if (b.hp <= 0) {
+      b.hp = 0;
+      const entry = buildingMeshes.get(b.id);
+      if (entry) { buildingsGroup.remove(entry.group); buildingMeshes.delete(b.id); }
+      const bg = b.type === 'town_hall' ? 240 * b.level : 70 * b.level;
+      const be = b.type === 'town_hall' ? 220 * b.level : 60 * b.level;
+      raidInfo.lootG += bg; raidInfo.lootE += be;
+      if (b.type === 'town_hall') raidInfo.thDestroyed = true;
+      sfx('cannon');
+      const dest = raidBuildings.filter(x => x.hp <= 0).length;
+      raidInfo.pct = Math.round((dest / raidBuildings.length) * 100);
+      raidInfo.stars = (raidInfo.thDestroyed ? 1 : 0) + (raidInfo.pct >= 50 ? 1 : 0) + (raidInfo.pct >= 100 ? 1 : 0);
+      document.getElementById('raidStars').textContent = '★'.repeat(raidInfo.stars) + '☆'.repeat(3 - raidInfo.stars);
+      document.getElementById('raidPct').textContent = `${raidInfo.pct}%`;
+      if (raidInfo.pct >= 100) endRaid();
+    }
+  }
+  function endRaid() {
+    if (viewMode !== 'raid') return;
+    const g = addResource('gold', raidInfo.lootG), e = addResource('elixir', raidInfo.lootE);
+    const td = raidInfo.stars > 0 ? raidInfo.stars * 12 : -5;
+    state.trophies = Math.max(0, state.trophies + td);
+    viewMode = 'village';
+    document.getElementById('raidHud').classList.remove('show');
+    document.getElementById('raidBar').classList.remove('show');
+    clearCombatUnits(); rebuildVillageMeshes(); saveState(); updateHUD();
+    showResultModal(raidInfo.stars > 0 ? '🏆' : '💔', raidInfo.stars > 0 ? `${'★'.repeat(raidInfo.stars)} Victory!` : 'Defeat',
+      `Destruction: <b>${raidInfo.pct}%</b><br>Loot: <b>+${g} 🪙</b> &nbsp; <b>+${e} 💧</b><br>Trophies: <b>${td >= 0 ? '+' : ''}${td}</b>`);
+  }
+
+  function startDefend() {
+    closeDrawer(); viewMode = 'defend'; clearCombatUnits();
+    const th = getTH(), cnt = 5 + th * 3;
+    for (let i = 0; i < cnt; i++) {
+      const a = (i / cnt) * Math.PI * 2;
+      const x = Math.cos(a) * 24, z = Math.sin(a) * 24;
+      const m = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.5, 7), new THREE.MeshStandardMaterial({ color: '#ef4444' }));
+      m.position.set(x, 0.75, z); m.castShadow = true; unitGroup.add(m);
+      raiders.push({ mesh: m, x, z, hp: 90 + th * 35, maxHp: 90 + th * 35, speed: 3.4, cd: 0 });
+    }
+    raidInfo = { timer: 60, totalRaiders: cnt };
+    document.getElementById('raidTitle').textContent = '🛡️ Defend Wave';
+    document.getElementById('raidPct').textContent = '';
+    document.getElementById('raidHud').classList.add('show');
+    addToast('Your Cannons & Archer Towers are firing! Ride in & press E to help!');
+  }
+  function endDefend(won) {
+    if (viewMode !== 'defend') return;
+    viewMode = 'village';
+    document.getElementById('raidHud').classList.remove('show');
+    clearCombatUnits();
+    const bonus = won ? 200 + getTH() * 90 : 50;
+    const g = addResource('gold', bonus), e = addResource('elixir', Math.round(bonus * 0.8));
+    saveState(); updateHUD();
+    showResultModal(won ? '🛡️' : '🔥', won ? 'Base Defended!' : 'Wave Ended',
+      `Reward: <b>+${g} 🪙</b> &nbsp; <b>+${e} 💧</b>`);
+  }
+
+  function spawnProjectile(sx, sy, sz, target, dmg, color, splash = 0) {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(splash ? 0.45 : 0.24, 8, 6), new THREE.MeshBasicMaterial({ color }));
+    m.position.set(sx, sy, sz); projGroup.add(m);
+    projectiles.push({ mesh: m, x: sx, y: sy, z: sz, target, dmg, splash, speed: splash ? 14 : 22 });
+  }
+
+  // =========================================================================
+  // DRAWERS (Shop / Troops / TH Max Progress / Building Upgrade)
+  // =========================================================================
+  function closeDrawer() { document.getElementById('drawer').classList.remove('open'); selectedId = null; }
+  function openShopDrawer(tab = drawerTab) {
+    drawerMode = 'shop'; drawerTab = tab;
+    document.getElementById('drawerTitle').textContent = '🛒 Build Shop';
+    const tabs = document.getElementById('drawerTabs'); tabs.innerHTML = '';
+    [['resource', 'Resources'], ['army', 'Army'], ['defense', 'Defense'], ['core', 'Core']].forEach(([id, lbl]) => {
+      const b = document.createElement('button');
+      b.className = 'drawer-tab' + (tab === id ? ' active' : '');
+      b.textContent = lbl; b.onclick = () => openShopDrawer(id); tabs.appendChild(b);
+    });
+    const body = document.getElementById('drawerBody'); body.innerHTML = '';
+    const th = getTH();
+    for (const [type, def] of Object.entries(BUILDING_DEFS)) {
+      if (def.cat !== tab || type === 'town_hall' || type === 'builder_hall') continue;
+      if (state.activeBase === 'day' && def.nightOnly) continue;
+      const placed = countBuildings(type), maxC = def.maxCount[th] || 0, cost = def.costs[1] || 0;
+      const locked = maxC === 0, maxed = placed >= maxC && maxC > 0;
+      const c = document.createElement('div'); c.className = 'card';
+      c.innerHTML = `
+        <div class="card-info">
+          <div class="card-ico">${def.icon}</div>
+          <div><div class="card-name">${def.name}</div><div class="card-sub">${locked ? 'Unlocks next TH' : `${placed}/${maxC} placed`}</div></div>
+        </div>
+        <button class="btn-sm ${def.res === 'elixir' ? 'elixir' : 'gold'}" ${locked || maxed ? 'disabled' : ''}>
+          ${locked ? '🔒' : maxed ? 'Maxed' : `${cost} ${def.res === 'elixir' ? '💧' : '🪙'}`}
+        </button>`;
+      c.querySelector('button').onclick = () => startPlaceBuilding(type);
+      body.appendChild(c);
+    }
+    document.getElementById('drawer').classList.add('open');
+  }
+  function openTroopsDrawer() {
+    drawerMode = 'troops';
+    document.getElementById('drawerTitle').textContent = state.activeBase === 'night' ? '🌙 Night Base Army' : '🪖 Train Army';
+    document.getElementById('drawerTabs').innerHTML = '';
+    const body = document.getElementById('drawerBody');
+    body.innerHTML = `<div class="progress-wrap">
+      <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:800;"><span>Army Camp</span><span>${getArmyHousingUsed()} / ${getArmyHousingMax()}</span></div>
+      <div class="progress-bar-lg"><div style="width:${Math.min(100, (getArmyHousingUsed() / getArmyHousingMax()) * 100)}%"></div></div>
+    </div>`;
+    const maxB = getMaxBarracksLevel();
+    const defs = activeTroopDefs(), army = activeArmy();
+    for (const [k, def] of Object.entries(defs)) {
+      const locked = state.activeBase === 'day' && maxB < def.reqBarracks;
+      const c = document.createElement('div'); c.className = 'card';
+      c.innerHTML = `<div class="card-info"><div class="card-ico">${def.icon}</div>
+        <div><div class="card-name">${def.name} <span style="color:#fde047">×${army[k] || 0}</span></div>
+        <div class="card-sub">${locked ? `Needs Barracks Lv ${def.reqBarracks}` : `HP ${def.hp} · DMG ${def.dmg}`}</div></div></div>
+        <button class="btn-sm elixir" ${locked ? 'disabled' : ''}>${locked ? '🔒' : `${def.cost}💧`}</button>`;
+      c.querySelector('button').onclick = () => {
+        if (getArmyHousingUsed() + def.housing > getArmyHousingMax()) { sfx('error'); return addToast('Army Camp full!'); }
+        if (state.elixir < def.cost) { sfx('error'); return addToast('Not enough Elixir!'); }
+        state.elixir -= def.cost; army[k] = (army[k] || 0) + 1;
+        spawnMarchingTroop(k);
+        addToast(`${def.name} marching from Barracks to Army Camp!`);
+        sfx('elixir'); saveState(); updateHUD(); openTroopsDrawer();
+      };
+      body.appendChild(c);
+    }
+    const rb = document.createElement('button'); rb.className = 'btn-sm danger'; rb.style.padding = '10px';
+    rb.textContent = '⚔️ Attack Now!'; rb.onclick = startRaid; body.appendChild(rb);
+    document.getElementById('drawer').classList.add('open');
+  }
+  function openTHDrawer() {
+    drawerMode = 'th';
+    const th = state.buildings.find(b => b.type === 'town_hall');
+    const st = getBaseMaxStats(), def = BUILDING_DEFS.town_hall;
+    document.getElementById('drawerTitle').textContent = `🏰 Town Hall Lv ${th.level}`;
+    document.getElementById('drawerTabs').innerHTML = '';
+    const body = document.getElementById('drawerBody');
+    body.innerHTML = `<div class="progress-wrap">
+      <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:800;"><span>TH ${th.level} Max Progress</span><span style="color:${st.isMaxed ? '#4ade80' : '#fde047'}">${st.pct}%</span></div>
+      <div class="progress-bar-lg"><div style="width:${st.pct}%"></div></div>
+    </div>
+    <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:#cbd5e1;cursor:pointer;">
+      <input type="checkbox" id="chkMax" ${state.requireMaxToUpgradeTH ? 'checked' : ''}> Strict CoC Rule: require 100% maxed base
+    </label>`;
+    body.querySelector('#chkMax').onchange = (e) => { state.requireMaxToUpgradeTH = e.target.checked; saveState(); openTHDrawer(); };
+    if (th.level < MAX_TH) {
+      const up = document.createElement('button'); up.className = 'btn-sm gold'; up.style.padding = '11px';
+      up.disabled = th.upgradeLeft > 0 || (state.requireMaxToUpgradeTH && !st.isMaxed);
+      up.textContent = th.upgradeLeft > 0 ? `Upgrading... ${Math.ceil(th.upgradeLeft)}s` : `Upgrade to TH ${th.level + 1} (${def.costs[th.level + 1]} 🪙)`;
+      up.onclick = () => upgradeBuilding(th); body.appendChild(up);
+      if (th.upgradeLeft > 0) {
+        const fi = document.createElement('button'); fi.className = 'btn-sm secondary'; fi.textContent = '⚡ Finish Now (Free)';
+        fi.onclick = () => { th.upgradeLeft = 0; completeUpgrade(th); }; body.appendChild(fi);
+      }
+    }
+    st.missing.forEach(m => { const r = document.createElement('div'); r.className = 'stat-row'; r.textContent = '• ' + m; body.appendChild(r); });
+    document.getElementById('drawer').classList.add('open');
+  }
+  let movingBuilding = null;
+  function openLayoutDrawer() {
+    drawerMode = 'layout';
+    document.getElementById('drawerTitle').textContent = '📐 Manage Layout';
+    document.getElementById('drawerTabs').innerHTML = '';
+    const body = document.getElementById('drawerBody');
+    const saved = (state.layouts && state.layouts[state.activeBase]) || {};
+    body.innerHTML = `<div style="font-size:12px;color:#cbd5e1;margin-bottom:4px;">Save &amp; switch layouts for your <b>${state.activeBase === 'night' ? 'Night Base' : 'Main Village'}</b>, or tap any building to move it.</div>`;
+    [1, 2, 3].forEach(slot => {
+      const has = !!saved[slot];
+      const row = document.createElement('div'); row.className = 'card';
+      row.innerHTML = `<div class="card-info"><div class="card-ico">${has ? '📋' : '⬜'}</div>
+        <div><div class="card-name">Layout Slot ${slot}</div><div class="card-sub">${has ? 'Saved layout ready' : 'Empty slot'}</div></div></div>
+        <div style="display:flex;gap:4px;">
+          <button class="btn-sm gold" data-act="save">Save</button>
+          <button class="btn-sm secondary" data-act="load" ${has ? '' : 'disabled'}>Load</button>
+        </div>`;
+      row.querySelector('[data-act="save"]').onclick = () => {
+        if (!state.layouts) state.layouts = { day: {}, night: {} };
+        state.layouts[state.activeBase][slot] = JSON.parse(JSON.stringify(activeList().map(b => ({ id: b.id, gx: b.gx, gy: b.gy }))));
+        saveState(); addToast(`Saved Layout Slot ${slot}!`); openLayoutDrawer();
+      };
+      row.querySelector('[data-act="load"]').onclick = () => {
+        const snap = state.layouts[state.activeBase][slot];
+        if (!snap) return;
+        snap.forEach(s => { const b = activeList().find(x => x.id === s.id); if (b) { b.gx = s.gx; b.gy = s.gy; } });
+        rebuildVillageMeshes(); saveState(); addToast(`Loaded Layout Slot ${slot}!`);
+      };
+      body.appendChild(row);
+    });
+    const autoBtn = document.createElement('button'); autoBtn.className = 'btn-sm'; autoBtn.style.padding = '10px';
+    autoBtn.textContent = '✨ Reset Center Defense Layout';
+    autoBtn.onclick = () => {
+      const list = activeList();
+      const th = list.find(b => b.type === 'town_hall' || b.type === 'builder_hall');
+      if (th) { th.gx = 12; th.gy = 12; }
+      const others = list.filter(b => b !== th && b.type !== 'wall');
+      others.forEach((b, i) => {
+        const a = (i / Math.max(1, others.length)) * Math.PI * 2;
+        b.gx = Math.max(2, Math.min(GRID - 4, Math.round(12 + Math.cos(a) * 6)));
+        b.gy = Math.max(2, Math.min(GRID - 4, Math.round(12 + Math.sin(a) * 6)));
+      });
+      rebuildVillageMeshes(); saveState(); addToast('Base auto-arranged around center!');
+    };
+    body.appendChild(autoBtn);
+    document.getElementById('drawer').classList.add('open');
+  }
+
+  function openBuildingDrawer(b) {
+    if (b.type === 'town_hall') return openTHDrawer();
+    drawerMode = 'building'; selectedId = b.id;
+    const def = BUILDING_DEFS[b.type], th = getTH(), ml = def.maxLevel[th] || 1;
+    document.getElementById('drawerTitle').textContent = `${def.icon} ${def.name} Lv ${b.level}`;
+    document.getElementById('drawerTabs').innerHTML = '';
+    const body = document.getElementById('drawerBody');
+    body.innerHTML = `<div style="font-size:12px;color:#cbd5e1;margin-bottom:4px;">${def.desc}</div>
+      <div class="stat-row"><span>Level (TH ${th} cap)</span><span>${b.level} / ${ml}</span></div>
+      <div class="stat-row"><span>Hitpoints</span><span>${def.hp[b.level] || 200}</span></div>`;
+    if (b.type === 'barracks') {
+      const tb = document.createElement('button'); tb.className = 'btn-sm elixir'; tb.textContent = '🪖 Train Troops';
+      tb.onclick = openTroopsDrawer; body.appendChild(tb);
+    }
+    const up = document.createElement('button'); up.className = 'btn-sm ' + (def.res === 'elixir' ? 'elixir' : 'gold');
+    up.style.padding = '10px';
+    if (b.upgradeLeft > 0) { up.disabled = true; up.textContent = `Upgrading ${Math.ceil(b.upgradeLeft)}s`; }
+    else if (b.level >= ml) { up.disabled = true; up.textContent = th < MAX_TH ? `Max for TH ${th}` : 'MAX Level'; }
+    else { up.textContent = `Upgrade → Lv ${b.level + 1} (${def.costs[b.level + 1]} ${def.res === 'elixir' ? '💧' : '🪙'})`; up.onclick = () => upgradeBuilding(b); }
+    body.appendChild(up);
+    if (b.upgradeLeft > 0) {
+      const fi = document.createElement('button'); fi.className = 'btn-sm secondary'; fi.textContent = '⚡ Finish Now (Free)';
+      fi.onclick = () => { b.upgradeLeft = 0; completeUpgrade(b); }; body.appendChild(fi);
+    }
+    const mv = document.createElement('button'); mv.className = 'btn-sm secondary'; mv.textContent = '✋ Move Building';
+    mv.onclick = () => {
+      movingBuilding = b; placingType = b.type; closeDrawer();
+      ghostMesh.geometry = new THREE.BoxGeometry(def.w * TILE - 0.15, 2.2, def.h * TILE - 0.15);
+      ghostGroup.visible = true;
+      document.getElementById('modeBannerText').textContent = `Move ${def.name} & click Place`;
+      document.getElementById('modeBanner').classList.add('show');
+    };
+    body.appendChild(mv);
+    document.getElementById('drawer').classList.add('open');
+  }
+  function showResultModal(ico, title, html, cb = null) {
+    document.getElementById('resultIco').textContent = ico;
+    document.getElementById('resultTitle').textContent = title;
+    document.getElementById('resultText').innerHTML = html;
+    const cancel = document.getElementById('btnResultCancel');
+    cancel.style.display = cb ? 'inline-block' : 'none';
+    document.getElementById('btnResultOk').onclick = () => { document.getElementById('resultModal').classList.add('hidden'); if (cb) cb(); };
+    cancel.onclick = () => document.getElementById('resultModal').classList.add('hidden');
+    document.getElementById('resultModal').classList.remove('hidden');
+  }
+
+  // =========================================================================
+  // 3D PROJECTED NAMEPLATES (Palworld tags + CoC floating Elixir bubbles!)
+  // =========================================================================
+  const tagsEl = document.getElementById('worldTags');
+  const tmpVec = new THREE.Vector3();
+  function updateWorldTags() {
+    tagsEl.innerHTML = '';
+    const cw = window.innerWidth, ch = window.innerHeight;
+    let nearest = null, bestD = 7.2;
+
+    const list = viewMode === 'raid' ? raidBuildings : activeList();
+    for (const b of list) {
+      if (b.type === 'wall' || (viewMode === 'raid' && b.hp <= 0)) continue;
+      const entry = buildingMeshes.get(b.id); if (!entry) continue;
+      const wx = entry.group.position.x, wz = entry.group.position.z;
+      const dist = Math.hypot(wx - hero.x, wz - hero.z);
+      if (viewMode === 'village' && dist < bestD) { bestD = dist; nearest = { kind: 'building', obj: b, dist }; }
+
+      const showTag = b.upgradeLeft > 0 || dist < 16 || (viewMode === 'raid' && b.hp < b.maxHp) || ((b.type === 'gold_mine' || b.type === 'elixir_collector') && b.stored >= 25);
+      if (!showTag) continue;
+      tmpVec.set(wx, b.type === 'town_hall' ? 5.1 : 3.5, wz).project(camera);
+      if (tmpVec.z > 1) continue;
+      const sx = (tmpVec.x * 0.5 + 0.5) * cw;
+      const sy = (-tmpVec.y * 0.5 + 0.5) * ch;
+      if (sx < -40 || sx > cw + 40 || sy < -40 || sy > ch + 40) continue;
+
+      if (viewMode === 'village' && (b.type === 'gold_mine' || b.type === 'elixir_collector') && b.stored >= 25) {
+        const bub = document.createElement('div');
+        bub.className = 'wtag ' + (b.type === 'gold_mine' ? 'goldbubble' : 'bubble');
+        bub.style.left = sx + 'px'; bub.style.top = (sy - 24) + 'px';
+        bub.textContent = b.type === 'gold_mine' ? '🪙' : '💧';
+        tagsEl.appendChild(bub);
+      }
+      const div = document.createElement('div'); div.className = 'wtag';
+      div.style.left = sx + 'px'; div.style.top = sy + 'px';
+      const def = BUILDING_DEFS[b.type];
+      if (b.upgradeLeft > 0) {
+        const p = Math.round((1 - b.upgradeLeft / Math.max(1, b.upgradeTotal)) * 100);
+        div.innerHTML = `<span>🔨 ${Math.ceil(b.upgradeLeft)}s</span><span class="wtag-bar"><div style="width:${p}%"></div></span>`;
+      } else if (viewMode === 'raid') {
+        div.innerHTML = `<span class="lv">${b.level}</span><span>${def.name}</span><span class="wtag-bar"><div style="width:${Math.round((b.hp / b.maxHp) * 100)}%;background:#f87171"></div></span>`;
+      } else {
+        div.innerHTML = `<span class="lv">Lv ${b.level}</span><span>${def.name}</span>`;
+      }
+      tagsEl.appendChild(div);
+    }
+
+    // Ship / Dock proximity prompt to sail between Day Village & Night Base!
+    if (viewMode === 'village' && Math.hypot(hero.x - 1.5, hero.z - 42.5) < 9.5) {
+      nearest = { kind: 'ship', obj: null, dist: 0 };
+    }
+    // Removable obstacle prompt
+    if (viewMode === 'village' && (!nearest || nearest.kind !== 'ship')) {
+      for (const o of obstacles) {
+        if (o.cleared) continue;
+        const dist = Math.hypot(o.x - hero.x, o.z - hero.z);
+        if (dist < bestD) { bestD = dist; nearest = { kind: 'obstacle', obj: o, dist }; }
+      }
+    }
+    // Wild node prompt
+    if (viewMode === 'village' && (!nearest || (nearest.kind !== 'ship' && nearest.kind !== 'obstacle'))) {
+      for (const n of wildNodes) {
+        if (n.respawn > 0) continue;
+        const dist = Math.hypot(n.x - hero.x, n.z - hero.z);
+        if (dist < bestD) { bestD = dist; nearest = { kind: 'wild', obj: n, dist }; }
+      }
+    }
+    activePromptTarget = nearest;
+    const pr = document.getElementById('ctxPrompt');
+    if (viewMode === 'village' && nearest && !placingType) {
+      pr.classList.add('show');
+      if (nearest.kind === 'ship') document.getElementById('ctxPromptText').textContent = state.activeBase === 'night' ? '⛵ Sail to Main Village' : '⛵ Sail to Night Base';
+      else if (nearest.kind === 'obstacle') document.getElementById('ctxPromptText').textContent = `⚔️ Clear ${nearest.obj.kind} (Sword)`;
+      else if (nearest.kind === 'wild') document.getElementById('ctxPromptText').textContent = `Harvest ${nearest.obj.res === 'gold' ? 'Gold Rock' : 'Elixir Crystal'}`;
+      else {
+        const b = nearest.obj;
+        if (b.upgradeLeft > 0) document.getElementById('ctxPromptText').textContent = `Help Build (-3s)`;
+        else if ((b.type === 'gold_mine' || b.type === 'elixir_collector') && b.stored >= 10) document.getElementById('ctxPromptText').textContent = `Collect ${Math.floor(b.stored)}`;
+        else document.getElementById('ctxPromptText').textContent = `${BUILDING_DEFS[b.type].name} Lv ${b.level}`;
+      }
+    } else if (viewMode === 'raid') {
+      pr.classList.add('show'); document.getElementById('ctxPromptText').textContent = 'Strike Building';
+    } else if (viewMode === 'defend') {
+      pr.classList.add('show'); document.getElementById('ctxPromptText').textContent = 'Attack Raider';
+    } else pr.classList.remove('show');
+  }
+
+  function updateCompass() {
+    const el = document.getElementById('compassInner');
+    const deg = ((-camYaw * 180 / Math.PI) % 360 + 360) % 360;
+    const dirs = [['N', 0], ['NE', 45], ['E', 90], ['SE', 135], ['S', 180], ['SW', 225], ['W', 270], ['NW', 315]];
+    let html = '<div class="compass-needle"></div>';
+    for (const [label, angle] of dirs) {
+      let diff = ((angle - deg + 540) % 360) - 180;
+      if (Math.abs(diff) <= 85) {
+        const pct = 50 + (diff / 85) * 48;
+        html += `<span class="compass-mark" style="left:${pct}%">${label}</span>`;
+      }
+    }
+    el.innerHTML = html;
+  }
+
+  // =========================================================================
+  // MAIN LOOP
+  // =========================================================================
+  const keys = {};
+  let joyVec = { x: 0, y: 0 };
+  let isDrag = false, dragLast = { x: 0, y: 0 }, dragMoved = false;
+
+  function resize() {
+    const w = window.innerWidth, h = window.innerHeight;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+  window.addEventListener('resize', resize);
+
+  const raycaster = new THREE.Raycaster();
+  let lastTs = 0;
+  function animate(ts) {
+    requestAnimationFrame(animate);
+    const dt = Math.min(0.05, (ts - lastTs) / 1000 || 0.016);
+    lastTs = ts;
+
+    // Hero Movement relative to camera look yaw (true Palworld 3D!)
+    let mf = 0, mr = 0;
+    if (keys['KeyW'] || keys['ArrowUp']) mf += 1;
+    if (keys['KeyS'] || keys['ArrowDown']) mf -= 1;
+    if (keys['KeyD'] || keys['ArrowRight']) mr += 1;
+    if (keys['KeyA'] || keys['ArrowLeft']) mr -= 1;
+    mf -= joyVec.y; mr += joyVec.x;
+
+    const moving = Math.hypot(mf, mr) > 0.08;
+    if (moving) {
+      const spd = isMounted ? 14.5 : 8.2;
+      const fwdX = -Math.sin(camYaw), fwdZ = -Math.cos(camYaw);
+      const rightX = Math.cos(camYaw), rightZ = -Math.sin(camYaw);
+      let vx = fwdX * mf + rightX * mr;
+      let vz = fwdZ * mf + rightZ * mr;
+      const l = Math.hypot(vx, vz) || 1;
+      vx = (vx / l) * spd; vz = (vz / l) * spd;
+      let nx = Math.max(-HALF + 1.0, Math.min(HALF - 1.0, hero.x + vx * dt));
+      const maxZ = Math.abs(nx) < 2.6 ? HALF + 9.0 : HALF - 1.0;
+      let nz = Math.max(-HALF + 1.0, Math.min(maxZ, hero.z + vz * dt));
+      const fixed = resolveCollisions(nx, nz, isMounted ? 0.95 : 0.65);
+      hero.x = fixed.x; hero.z = fixed.z;
+      hero.yaw = Math.atan2(-vx, -vz);
+      hero.anim += dt * (isMounted ? 13 : 10);
+    }
+
+    // Hero & Mount animation
+    heroGroup.position.set(hero.x, 0, hero.z);
+    heroGroup.rotation.y = hero.yaw;
+    const bounce = moving ? Math.abs(Math.sin(hero.anim)) * (isMounted ? 0.35 : 0.22) : Math.sin(ts / 450) * 0.05;
+    heroGroup.position.y = bounce;
+    mountLegs.forEach((leg, i) => {
+      leg.rotation.x = moving ? Math.sin(hero.anim + (i % 2 === 0 ? 0 : Math.PI)) * 0.55 : 0;
+    });
+    const walkSwing = (!isMounted && moving) ? Math.sin(hero.anim) * 0.65 : 0;
+    pLegL.rotation.x = walkSwing; pLegR.rotation.x = -walkSwing;
+    if (hero.swing > 0) {
+      hero.swing = Math.max(0, hero.swing - dt);
+      pArmR.rotation.x = -1.6 + Math.sin(hero.swing * 22) * 1.1;
+      pArmR.rotation.z = -0.35;
+    } else {
+      pArmL.rotation.x = -walkSwing * 0.85; pArmR.rotation.x = walkSwing * 0.85;
+      pArmR.rotation.z = 0;
+    }
+
+    // Animate flowing River, bobbing Ship, cascading Waterfall & rising mist spray
+    RIVER_TEX.offset.x += dt * 0.22;
+    if (window.__clashShip) {
+      window.__clashShip.position.y = 0.18 + Math.sin(ts * 0.0022) * 0.14;
+      window.__clashShip.rotation.z = Math.sin(ts * 0.0017) * 0.04;
+    }
+    FALL_TEX.offset.y += dt * 0.95;
+    for (const mp of mistParticles) {
+      mp.mesh.position.y = mp.baseY + Math.sin(ts * 0.002 + mp.phase) * 0.65;
+      const ms = 0.85 + Math.sin(ts * 0.0025 + mp.phase) * 0.25;
+      mp.mesh.scale.set(ms, ms, ms);
+    }
+    // Gently drift golden sunlit dust motes
+    sunMotes.rotation.y = ts * 0.00003;
+    // Animate drifting Clash of Clans Balloon & rising chimney/campfire smoke
+    skyBalloon.position.x = Math.cos(ts * 0.00018) * 24;
+    skyBalloon.position.z = Math.sin(ts * 0.00018) * 20 - 4;
+    skyBalloon.position.y = 14.5 + Math.sin(ts * 0.0014) * 1.1;
+    skyBalloon.rotation.y = -ts * 0.00018;
+    smokePuffs.forEach(sp => {
+      sp.t = (sp.t + dt * 0.35) % 1;
+      const basePos = sp.kind === 'th' ? { x: 1.4, y: 5.0, z: -0.7 } : { x: 0.2, y: 1.7, z: 15.2 };
+      sp.mesh.position.set(basePos.x + Math.sin(ts * 0.001 + sp.t * 6) * 0.6, basePos.y + sp.t * 5.2, basePos.z + sp.t * 0.8);
+      const s = 0.7 + sp.t * 1.6;
+      sp.mesh.scale.set(s, s, s);
+      sp.mesh.material.opacity = (1 - sp.t) * 0.42;
+    });
+
+    // Camera: either 360° Archer Tower VR View (from the video!) or Third-Person Hero/Mount POV
+    if (towerCamMode) {
+      const tx = 10.5, ty = 8.4, tz = -8.5;
+      camera.position.lerp(new THREE.Vector3(tx, ty, tz), Math.min(1, dt * 8));
+      camera.lookAt(
+        tx - Math.sin(camYaw) * Math.cos(camPitch) * 24,
+        ty - Math.sin(camPitch) * 18,
+        tz - Math.cos(camYaw) * Math.cos(camPitch) * 24
+      );
+    } else {
+      const dist = isMounted ? 9.8 : 7.8;
+      const shoulder = 1.45;
+      const camX = hero.x + Math.sin(camYaw) * Math.cos(camPitch) * dist + Math.cos(camYaw) * shoulder;
+      const camZ = hero.z + Math.cos(camYaw) * Math.cos(camPitch) * dist - Math.sin(camYaw) * shoulder;
+      const camY = Math.max(1.8, (isMounted ? 3.2 : 2.3) + Math.sin(camPitch) * dist);
+      camera.position.lerp(new THREE.Vector3(camX, camY, camZ), Math.min(1, dt * 10));
+      camera.lookAt(
+        hero.x - Math.sin(camYaw) * 2.5 + Math.cos(camYaw) * 0.7,
+        isMounted ? 2.5 : 1.9,
+        hero.z - Math.cos(camYaw) * 2.5 - Math.sin(camYaw) * 0.7
+      );
+    }
+
+    // Placement ghost update
+    if (placingType) {
+      const def = BUILDING_DEFS[placingType];
+      const { gx, gy, ok } = getAimGridTile();
+      const pos = gridToWorld(gx, gy, def.w, def.h);
+      ghostGroup.position.set(pos.x, 0, pos.z);
+      ghostMesh.material.color.set(ok ? '#4ade80' : '#f87171');
+    }
+
+    // Buildings production & upgrade timers (both Day & Night bases)
+    for (const b of activeList()) {
+      const def = BUILDING_DEFS[b.type];
+      if (b.upgradeLeft > 0) {
+        b.upgradeLeft -= dt;
+        if (b.upgradeLeft <= 0) { b.upgradeLeft = 0; completeUpgrade(b); }
+      }
+      if (def.rate) {
+        const cap = def.cap[b.level] || 220;
+        if (b.stored < cap) b.stored = Math.min(cap, b.stored + (def.rate[b.level] / 6) * dt);
+      }
+    }
+    // Wild nodes respawn
+    for (const n of wildNodes) {
+      if (n.respawn > 0) { n.respawn -= dt; if (n.respawn <= 0) n.mesh.visible = true; }
+      else n.mesh.rotation.y += dt * 0.5;
+    }
+
+    // Casual Villagers wandering & Active Builders hammering upgrading buildings!
+    if (viewMode === 'village') {
+      for (const v of villagers) {
+        v.wait -= dt;
+        if (v.wait <= 0) {
+          v.tx = (Math.random() - 0.5) * 36;
+          v.tz = (Math.random() - 0.5) * 36;
+          v.wait = 3.5 + Math.random() * 4.5;
+        }
+        const dx = v.tx - v.x, dz = v.tz - v.z, d = Math.hypot(dx, dz);
+        if (d > 0.6) {
+          const vf = resolveCollisions(v.x + (dx / d) * 2.3 * dt, v.z + (dz / d) * 2.3 * dt, 0.55); v.x = vf.x; v.z = vf.z;
+          v.mesh.rotation.y = Math.atan2(-dx, -dz);
+          const sw = Math.sin(ts * 0.009 + v.x) * 0.45;
+          v.limbs.legL.rotation.x = sw; v.limbs.legR.rotation.x = -sw;
+        } else {
+          v.limbs.legL.rotation.x = 0; v.limbs.legR.rotation.x = 0;
+        }
+        v.mesh.position.set(v.x, 0, v.z);
+      }
+      const upgradingList = activeList().filter(b => b.upgradeLeft > 0);
+      const hutB = activeList().find(b => b.type === 'builder_hut' || b.type === 'builder_hall') || activeList()[0];
+      const homePos = hutB ? gridToWorld(hutB.gx, hutB.gy, BUILDING_DEFS[hutB.type].w, BUILDING_DEFS[hutB.type].h) : { x: 0, z: -8 };
+      activeBuilders.forEach((ab, idx) => {
+        const tgtB = upgradingList[idx];
+        let tx = homePos.x + (idx - 0.5) * 3.0, tz = homePos.z + 3.0;
+        let working = false;
+        if (tgtB) {
+          const bp = gridToWorld(tgtB.gx, tgtB.gy, BUILDING_DEFS[tgtB.type].w, BUILDING_DEFS[tgtB.type].h);
+          tx = bp.x + Math.cos(idx * 2) * 3.1; tz = bp.z + Math.sin(idx * 2) * 3.1 + 1.5;
+          working = true;
+        }
+        const dx = tx - ab.x, dz = tz - ab.z, d = Math.hypot(dx, dz);
+        if (d > 0.8) {
+          const bf = resolveCollisions(ab.x + (dx / d) * 5.2 * dt, ab.z + (dz / d) * 5.2 * dt, 0.55); ab.x = bf.x; ab.z = bf.z;
+          ab.mesh.rotation.y = Math.atan2(-dx, -dz);
+          const sw = Math.sin(ts * 0.012) * 0.5;
+          ab.limbs.legL.rotation.x = sw; ab.limbs.legR.rotation.x = -sw;
+          ab.limbs.armR.rotation.x = -sw * 0.4;
+        } else {
+          ab.limbs.legL.rotation.x = 0; ab.limbs.legR.rotation.x = 0;
+          ab.limbs.armR.rotation.x = working ? -0.9 + Math.sin(ts * 0.018) * 0.85 : 0;
+        }
+        ab.mesh.position.set(ab.x, 0, ab.z);
+      });
+      for (const mt of marchingTroops) {
+        if (mt.arrived) continue;
+        const dx = mt.tx - mt.x, dz = mt.tz - mt.z, d = Math.hypot(dx, dz);
+        if (d > 0.5) {
+          const mf = resolveCollisions(mt.x + (dx / d) * 4.8 * dt, mt.z + (dz / d) * 4.8 * dt, 0.5); mt.x = mf.x; mt.z = mf.z;
+          mt.mesh.rotation.y = Math.atan2(-dx, -dz);
+          const sw = Math.sin(ts * 0.012 + mt.x) * 0.55;
+          mt.limbs.legL.rotation.x = sw; mt.limbs.legR.rotation.x = -sw;
+        } else {
+          mt.arrived = true;
+          mt.limbs.legL.rotation.x = 0; mt.limbs.legR.rotation.x = 0;
+        }
+        mt.mesh.position.set(mt.x, 0, mt.z);
+      }
+    }
+    // Idle Cannon & Double Cannon turrets subtly scan perimeter
+    if (viewMode === 'village') {
+      for (const [, entry] of buildingMeshes) {
+        if (entry.turret) entry.turret.rotation.y = Math.sin(ts * 0.0008 + entry.b.id) * 0.65;
+      }
+    }
+    // Helper Pals roaming
+    if (viewMode === 'village') {
+      for (const p of helpers) {
+        p.wait -= dt;
+        if (p.wait <= 0) { p.tx = (Math.random() - 0.5) * 22; p.tz = (Math.random() - 0.5) * 22; p.wait = 3 + Math.random() * 4; }
+        const dx = p.tx - p.x, dz = p.tz - p.z, d = Math.hypot(dx, dz);
+        if (d > 0.5) { p.x += (dx / d) * 3.2 * dt; p.z += (dz / d) * 3.2 * dt; }
+        p.mesh.position.set(p.x, Math.abs(Math.sin(ts / 180 + p.x)) * 0.25, p.z);
+      }
+    }
+
+    // RAID combat
+    if (viewMode === 'raid') {
+      raidInfo.timer -= dt;
+      document.getElementById('raidTimer').textContent = `${Math.max(0, Math.ceil(raidInfo.timer))}s`;
+      if (raidInfo.timer <= 0) endRaid();
+      for (const t of raidTroops) {
+        if (t.hp <= 0) continue;
+        if (t.cd > 0) t.cd -= dt;
+        let best = null, bd = Infinity;
+        for (const b of raidBuildings) {
+          if (b.hp <= 0) continue;
+          const d = Math.hypot(b.wx - t.x, b.wz - t.z);
+          if (d < bd) { bd = d; best = b; }
+        }
+        if (best) {
+          if (bd > t.range) {
+            t.x += ((best.wx - t.x) / bd) * t.speed * dt;
+            t.z += ((best.wz - t.z) / bd) * t.speed * dt;
+          } else if (t.cd <= 0) {
+            t.cd = 0.85;
+            if (t.range > 4) spawnProjectile(t.x, 1.3, t.z, best, t.dmg, (activeTroopDefs()[t.type] || {color:'#fde047'}).color);
+            else { damageRaidBuilding(best, t.dmg); sfx('hit'); }
+          }
+        }
+        t.mesh.position.set(t.x, (t.type === 'beta_minion' ? 0.5 : 0) + Math.abs(Math.sin(ts / 160)) * 0.16, t.z);
+      }
+    }
+
+    // DEFEND combat
+    if (viewMode === 'defend') {
+      raidInfo.timer -= dt;
+      document.getElementById('raidTimer').textContent = `${Math.max(0, Math.ceil(raidInfo.timer))}s`;
+      const alive = raiders.filter(r => r.hp > 0);
+      document.getElementById('raidStars').textContent = `Raiders: ${alive.length}/${raidInfo.totalRaiders}`;
+      if (alive.length === 0 || raidInfo.timer <= 0) endDefend(true);
+      for (const b of activeList()) {
+        const def = BUILDING_DEFS[b.type]; if (!def.dmg) continue;
+        if (b.cooldown > 0) b.cooldown -= dt;
+        const entry = buildingMeshes.get(b.id); if (!entry) continue;
+        const bx = entry.group.position.x, bz = entry.group.position.z;
+        let tgt = null, bd = def.range;
+        for (const r of alive) {
+          const d = Math.hypot(r.x - bx, r.z - bz);
+          if (d < bd) { bd = d; tgt = r; }
+        }
+        if (tgt) {
+          if (entry.turret) entry.turret.rotation.y = Math.atan2(tgt.x - bx, tgt.z - bz);
+          if (b.cooldown <= 0) {
+            b.cooldown = def.fireRate;
+            const py = b.type === 'archer_tower' ? 4.6 : 2.1;
+            const pCol = b.type === 'archer_tower' ? '#ec4899' : (b.type === 'double_cannon' ? '#38bdf8' : (b.type === 'mortar' ? '#fb923c' : '#fde047'));
+            spawnProjectile(bx, py, bz, tgt, def.dmg[b.level] || 22, pCol, def.splash || 0);
+            if (b.type === 'double_cannon') {
+              setTimeout(() => { if (tgt.hp > 0) spawnProjectile(bx, py, bz, tgt, def.dmg[b.level] || 22, pCol, 0); }, 110);
+            }
+            sfx('cannon');
+          }
+        }
+      }
+      for (const r of alive) {
+        const d = Math.hypot(r.x, r.z);
+        if (d > 4.2) { r.x -= (r.x / d) * r.speed * dt; r.z -= (r.z / d) * r.speed * dt; }
+        r.mesh.position.set(r.x, 0.75 + Math.abs(Math.sin(ts / 150)) * 0.18, r.z);
+      }
+      raiders.forEach(r => { if (r.hp <= 0) r.mesh.visible = false; });
+    }
+
+    // Projectiles update
+    for (let i = projectiles.length - 1; i >= 0; i--) {
+      const p = projectiles[i];
+      const tx = p.target.wx !== undefined ? p.target.wx : p.target.x;
+      const tz = p.target.wz !== undefined ? p.target.wz : p.target.z;
+      const dx = tx - p.x, dz = tz - p.z, dy = 1.2 - p.y;
+      const d = Math.hypot(dx, dy, dz);
+      if (d < 0.8) {
+        if (p.target.wx !== undefined) damageRaidBuilding(p.target, p.dmg);
+        else {
+          if (p.splash > 0) raiders.forEach(r => { if (r.hp > 0 && Math.hypot(r.x - tx, r.z - tz) < p.splash) r.hp -= p.dmg; });
+          else p.target.hp -= p.dmg;
+        }
+        projGroup.remove(p.mesh); projectiles.splice(i, 1);
+      } else {
+        p.x += (dx / d) * p.speed * dt; p.y += (dy / d) * p.speed * dt; p.z += (dz / d) * p.speed * dt;
+        p.mesh.position.set(p.x, p.y, p.z);
+      }
+    }
+
+    renderer.render(scene, camera);
+    updateWorldTags();
+    updateCompass();
+    if (Math.random() < dt * 2.5) updateHUD();
+  }
+
+  // =========================================================================
+  // EVENTS
+  // =========================================================================
+  canvas.addEventListener('pointerdown', (e) => {
+    unlockAudio(); isDrag = true; dragMoved = false; dragLast = { x: e.clientX, y: e.clientY };
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!isDrag) return;
+    const dx = e.clientX - dragLast.x, dy = e.clientY - dragLast.y;
+    if (Math.hypot(dx, dy) > 4) dragMoved = true;
+    camYaw -= dx * 0.0055;
+    camPitch = Math.max(-0.08, Math.min(0.68, camPitch + dy * 0.0045));
+    dragLast = { x: e.clientX, y: e.clientY };
+  });
+  window.addEventListener('pointerup', (e) => {
+    if (!isDrag) return; isDrag = false;
+    if (dragMoved || viewMode !== 'village' || placingType) return;
+    // Raycast clicked building
+    const rect = canvas.getBoundingClientRect();
+    const mouse = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+    raycaster.setFromCamera(mouse, camera);
+    for (const [, entry] of buildingMeshes) {
+      const hits = raycaster.intersectObject(entry.group, true);
+      if (hits.length > 0) {
+        const b = entry.b;
+        if ((b.type === 'gold_mine' || b.type === 'elixir_collector') && b.stored >= 18) {
+          const res = b.type === 'gold_mine' ? 'gold' : 'elixir';
+          const got = addResource(res, Math.floor(b.stored)); b.stored -= got;
+          sfx(res); addToast(`+${got} ${res === 'gold' ? '🪙' : '💧'}!`);
+          saveState(); updateHUD();
+        } else openBuildingDrawer(b);
+        return;
+      }
+    }
+  });
+
+  window.addEventListener('keydown', (e) => {
+    keys[e.code] = true;
+    if (!document.getElementById('welcomeModal').classList.contains('hidden')) return;
+    if (e.code === 'KeyE' || e.code === 'Space') { e.preventDefault(); unlockAudio(); heroInteract(); }
+    if (e.code === 'KeyR') { unlockAudio(); isMounted = !isMounted; sfx('mount'); syncHeroMountVisual(); }
+    if (e.code === 'KeyT') { unlockAudio(); towerCamMode = !towerCamMode; addToast(towerCamMode ? '🗼 360° Archer Tower View (Drag to look!)' : '🦊 Hero Third-Person View'); }
+    if (e.code === 'Escape') { placingType = null; ghostGroup.visible = false; document.getElementById('modeBanner').classList.remove('show'); closeDrawer(); }
+  });
+  window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+  // Mobile Joystick
+  const joy = document.getElementById('joystick'), knob = document.getElementById('joystickKnob');
+  let joyOn = false;
+  function moveJoy(e) {
+    const r = joy.getBoundingClientRect();
+    const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+    const maxR = 30, d = Math.hypot(dx, dy);
+    const cx = d > maxR ? (dx / d) * maxR : dx, cy = d > maxR ? (dy / d) * maxR : dy;
+    knob.style.transform = `translate(calc(-50% + ${cx}px), calc(-50% + ${cy}px))`;
+    joyVec = { x: cx / maxR, y: cy / maxR };
+  }
+  joy.addEventListener('pointerdown', (e) => { e.stopPropagation(); unlockAudio(); joyOn = true; moveJoy(e); });
+  window.addEventListener('pointermove', (e) => { if (joyOn) moveJoy(e); });
+  window.addEventListener('pointerup', () => { if (!joyOn) return; joyOn = false; joyVec = { x: 0, y: 0 }; knob.style.transform = 'translate(-50%,-50%)'; });
+
+  // Buttons
+  document.getElementById('btnPlay').onclick = () => { unlockAudio(); document.getElementById('welcomeModal').classList.add('hidden'); sfx('upgrade'); };
+  document.getElementById('btnTH').onclick = () => { unlockAudio(); openTHDrawer(); };
+  document.getElementById('btnShop').onclick = () => { unlockAudio(); openShopDrawer(); };
+  document.getElementById('btnTroops').onclick = () => { unlockAudio(); openTroopsDrawer(); };
+  document.getElementById('btnCollect').onclick = () => { unlockAudio(); collectAll(); };
+  document.getElementById('btnSail').onclick = () => { unlockAudio(); sailSwitchBase(); };
+  document.getElementById('btnMount').onclick = () => { unlockAudio(); isMounted = !isMounted; sfx('mount'); syncHeroMountVisual(); };
+  document.getElementById('btnRaid').onclick = () => { unlockAudio(); startRaid(); };
+  document.getElementById('btnDefend').onclick = () => { unlockAudio(); startDefend(); };
+  document.getElementById('ctxPrompt').onclick = () => { unlockAudio(); heroInteract(); };
+  document.getElementById('btnCloseDrawer').onclick = closeDrawer;
+  document.getElementById('btnConfirmPlace').onclick = confirmPlaceBuilding;
+  document.getElementById('btnCancelMode').onclick = () => { placingType = null; ghostGroup.visible = false; document.getElementById('modeBanner').classList.remove('show'); };
+  document.getElementById('btnEndRaid').onclick = () => { if (viewMode === 'raid') endRaid(); else endDefend(false); };
+  document.getElementById('btnLayout').onclick = () => { unlockAudio(); openLayoutDrawer(); };
+  document.getElementById('btnTowerCam').onclick = () => { unlockAudio(); towerCamMode = !towerCamMode; addToast(towerCamMode ? '🗼 360° Archer Tower View (Drag to look!)' : '🦊 Hero Third-Person View'); };
+  document.getElementById('btnMute').onclick = () => { muted = !muted; document.getElementById('btnMute').textContent = muted ? '🔇' : '🔊'; };
+  document.getElementById('btnReset').onclick = () => showResultModal('↺', 'Reset Village?', 'Start fresh from Town Hall 1?', () => {
+    try { localStorage.removeItem(STORAGE_KEY); } catch {}
+    state = createDefaultState(); viewMode = 'village'; rebuildVillageMeshes(); initHelpers(); saveState(); updateHUD();
+  });
+
+  window.addEventListener('load', () => {
+    resize();
+    applyBaseAtmosphere();
+    rebuildVillageMeshes();
+    initHelpers();
+    initVillagersAndBuilders();
+    updateHUD();
+    requestAnimationFrame(animate);
+  });
+})();
+</script>
+</body>
+</html>
