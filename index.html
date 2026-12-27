@@ -368,6 +368,12 @@
     text-shadow: 0 1.5px 0 #14532d;
   }
 </style>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1b2c22">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
 </head>
 <body>
 
@@ -394,7 +400,7 @@
   </div>
   <div class="row">
     <div class="coc-pill" title="Army"><span>⚔️</span><span id="armyVal">6/24</span></div>
-    <div class="coc-pill" title="Hero Level"><span>Lv</span><span id="heroLv">1</span> <span style="color:#67e8f9;">Explorer</span></div>
+    <button id="btnProfile" class="coc-pill" style="cursor:pointer;color:#fff;" title="Player Profile"><span id="profileAvatar">🦊</span> <span id="profileName" style="color:#67e8f9;">Chief</span> <span style="opacity:.75;">· Lv <span id="heroLv">1</span></span></button>
   </div>
 </div>
 
@@ -491,6 +497,7 @@
       <span class="chip">🏰 CoC Buildings &amp; Walls</span>
       <span class="chip">⚔️ 3D Raids &amp; Defenses</span>
     </div>
+    <div style="margin:0 auto 14px;max-width:260px;"><input id="welcomeNameInput" type="text" maxlength="18" placeholder="Enter your Chief name..." style="width:100%;padding:10px 12px;border-radius:11px;border:1.5px solid rgba(255,255,255,0.28);background:rgba(0,0,0,0.35);color:#fff;font-size:14px;font-weight:700;text-align:center;outline:none;"></div>
     <button id="btnPlay" class="btn-play">Enter Valley</button>
   </div>
 </div>
@@ -783,6 +790,7 @@
       nmk('wall', 13, 11, 1), nmk('wall', 14, 11, 1), nmk('wall', 15, 11, 1)
     ];
     return {
+      profile: { name: 'Chief', avatar: '🦊' },
       activeBase: 'day',
       gold: 950, elixir: 850, trophies: 20, nextId,
       buildings, nightBuildings,
@@ -1024,7 +1032,7 @@
   scene.add(ground);
 
   // Sandy Palworld-style dirt trail leading right into the village
-  const pathMat = new THREE.MeshStandardMaterial({ color: '#9c8358', bumpMap: GRASS_PBR.bump, bumpScale: 0.1, roughness: 0.98 });
+  const pathMat = new THREE.MeshStandardMaterial({ color: '#6b5336', bumpMap: GRASS_PBR.bump, bumpScale: 0.12, roughness: 0.98 });
   const pathMesh = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 34), pathMat);
   pathMesh.rotation.x = -Math.PI / 2;
   pathMesh.position.set(0, 0.025, 22.0);
@@ -1332,15 +1340,16 @@
     return g;
   }
   buildHorizon();
-  // Realistic 3D meadow grass tufts catching golden-hour light
-  const tuftMat = new THREE.MeshStandardMaterial({ color: '#5c7c32', roughness: 0.92, side: THREE.DoubleSide });
-  for (let i = 0; i < 120; i++) {
-    const tx = (Math.random() - 0.5) * 68;
-    const tz = (Math.random() - 0.5) * 68;
-    const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.65 + Math.random() * 0.35, 3), tuftMat);
-    tuft.position.set(tx, 0.32, tz);
+  // Subtle meadow grass tufts strictly off the dirt path & plaza
+  const tuftMat = new THREE.MeshStandardMaterial({ color: '#395221', roughness: 0.96, side: THREE.DoubleSide });
+  for (let i = 0; i < 60; i++) {
+    const tx = (Math.random() - 0.5) * 66;
+    const tz = (Math.random() - 0.5) * 66;
+    if (Math.abs(tx) < 4.5 && tz > 4) continue; // keep dirt path completely clear!
+    if (Math.abs(tx) < 12 && Math.abs(tz) < 12) continue; // keep plaza/TH core clear!
+    const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.4 + Math.random() * 0.2, 3), tuftMat);
+    tuft.position.set(tx, 0.2, tz);
     tuft.rotation.y = Math.random() * Math.PI;
-    tuft.rotation.z = (Math.random() - 0.5) * 0.25;
     envGroup.add(tuft);
   }
   // Atmospheric golden sunlit dust motes drifting through the village
@@ -1352,7 +1361,7 @@
     motePos[i * 3 + 2] = (Math.random() - 0.5) * 52;
   }
   moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
-  const sunMotes = new THREE.Points(moteGeo, new THREE.PointsMaterial({ color: '#ffe4a3', size: 0.22, transparent: true, opacity: 0.65 }));
+  const sunMotes = new THREE.Points(moteGeo, new THREE.PointsMaterial({ color: '#ffe8b5', size: 0.14, transparent: true, opacity: 0.32 }));
   scene.add(sunMotes);
 
   // Wild Harvestable Gold Rocks & Elixir Crystals around village outskirts
@@ -1445,7 +1454,7 @@
     if (type !== 'wall') {
       const pad = new THREE.Mesh(
         new THREE.BoxGeometry(w + 0.08, 0.14, h + 0.08),
-        new THREE.MeshStandardMaterial({ color: isEnemy ? '#8f6b4b' : '#95c946', roughness: 0.95 })
+        new THREE.MeshStandardMaterial({ color: isEnemy ? '#6d5039' : (state.activeBase === 'night' ? '#263a3e' : '#536d32'), roughness: 0.96 })
       );
       pad.position.y = 0.07; pad.receiveShadow = true;
       g.add(pad);
@@ -2080,7 +2089,10 @@
     document.getElementById('builderVal').textContent = `${getBuildersBusy()}/${getBuildersTotal()}`;
     document.getElementById('armyVal').textContent = `${getArmyHousingUsed()}/${getArmyHousingMax()}`;
     document.getElementById('trophyVal').textContent = state.trophies;
+    if (!state.profile) state.profile = { name: 'Chief', avatar: '🦊' };
     document.getElementById('heroLv').textContent = th;
+    document.getElementById('profileName').textContent = state.profile.name || 'Chief';
+    document.getElementById('profileAvatar').textContent = state.profile.avatar || '🦊';
   }
 
   // =========================================================================
@@ -2469,6 +2481,65 @@
     document.getElementById('drawer').classList.add('open');
   }
   let movingBuilding = null;
+  function openProfileDrawer() {
+    if (!state.profile) state.profile = { name: 'Chief', avatar: '🦊' };
+    drawerMode = 'profile';
+    document.getElementById('drawerTitle').textContent = `${state.profile.avatar} Player Profile`;
+    document.getElementById('drawerTabs').innerHTML = '';
+    const body = document.getElementById('drawerBody');
+    const th = (state.buildings.find(b => b.type === 'town_hall') || { level: 1 }).level;
+    const bh = ((state.nightBuildings || []).find(b => b.type === 'builder_hall') || { level: 1 }).level;
+    const st = getBaseMaxStats();
+    const avatars = ['🦊','🧔','👑','🏹','🧙','🦁','🛡️','🐉'];
+    body.innerHTML = `
+      <div class="progress-wrap" style="text-align:center;">
+        <div id="profPreviewAvatar" style="font-size:40px;line-height:1.1;">${state.profile.avatar}</div>
+        <div style="font-size:16px;font-weight:900;color:#67e8f9;margin-top:4px;" id="profPreviewName">${state.profile.name}</div>
+        <div style="font-size:11px;color:#cbd5e1;">TH ${th} · BH ${bh} · 🏆 ${state.trophies}</div>
+      </div>
+      <div style="font-size:12px;font-weight:800;color:#fde047;margin-top:4px;">Player Name</div>
+      <div style="display:flex;gap:6px;">
+        <input id="profNameInput" type="text" maxlength="18" value="${String(state.profile.name || '').replace(/"/g, '&quot;')}" placeholder="Enter name..." style="flex:1;padding:9px 11px;border-radius:10px;border:1.5px solid rgba(255,255,255,0.22);background:rgba(0,0,0,0.35);color:#fff;font-size:13px;font-weight:700;outline:none;">
+        <button id="btnSaveProfileName" class="btn-sm gold">Save</button>
+      </div>
+      <div style="font-size:12px;font-weight:800;color:#fde047;margin-top:6px;">Choose Avatar</div>
+      <div id="profAvatarGrid" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;"></div>
+      <div style="font-size:12px;font-weight:800;color:#fde047;margin-top:6px;">Village Stats</div>
+      <div class="stat-row"><span>Main Town Hall</span><span>TH ${th} (${st.pct}% maxed)</span></div>
+      <div class="stat-row"><span>Night Builder Hall</span><span>BH ${bh}</span></div>
+      <div class="stat-row"><span>Trophies</span><span>🏆 ${state.trophies}</span></div>
+      <div class="stat-row"><span>Home Buildings</span><span>${state.buildings.length}</span></div>
+      <div class="stat-row"><span>Night Buildings</span><span>${(state.nightBuildings || []).length}</span></div>
+      <div class="stat-row"><span>Gold / Elixir</span><span>${Math.floor(state.gold)} / ${Math.floor(state.elixir)}</span></div>
+    `;
+    const grid = body.querySelector('#profAvatarGrid');
+    avatars.forEach(av => {
+      const b = document.createElement('button');
+      b.className = 'btn-sm ' + (state.profile.avatar === av ? 'gold' : 'secondary');
+      b.style.fontSize = '20px'; b.style.padding = '8px 0';
+      b.textContent = av;
+      b.onclick = () => {
+        state.profile.avatar = av;
+        saveState(); updateHUD(); openProfileDrawer();
+      };
+      grid.appendChild(b);
+    });
+    const saveName = () => {
+      const val = (body.querySelector('#profNameInput').value || '').trim().slice(0, 18);
+      if (!val) { sfx('error'); return addToast('Please enter a name!'); }
+      state.profile.name = val;
+      saveState(); updateHUD();
+      body.querySelector('#profPreviewName').textContent = val;
+      sfx('upgrade'); addToast(`Profile name set to ${val}!`);
+    };
+    body.querySelector('#btnSaveProfileName').onclick = saveName;
+    body.querySelector('#profNameInput').addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Enter') saveName();
+    });
+    document.getElementById('drawer').classList.add('open');
+  }
+
   function openLayoutDrawer() {
     drawerMode = 'layout';
     document.getElementById('drawerTitle').textContent = '📐 Manage Layout';
@@ -2675,6 +2746,7 @@
     const w = window.innerWidth, h = window.innerHeight;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
+    camera.fov = 56;
     camera.updateProjectionMatrix();
   }
   window.addEventListener('resize', resize);
@@ -3041,7 +3113,19 @@
   window.addEventListener('pointerup', () => { if (!joyOn) return; joyOn = false; joyVec = { x: 0, y: 0 }; knob.style.transform = 'translate(-50%,-50%)'; });
 
   // Buttons
-  document.getElementById('btnPlay').onclick = () => { unlockAudio(); document.getElementById('welcomeModal').classList.add('hidden'); sfx('upgrade'); };
+  document.getElementById('btnProfile').onclick = () => { unlockAudio(); openProfileDrawer(); };
+  document.getElementById('welcomeNameInput').addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key === 'Enter') document.getElementById('btnPlay').click();
+  });
+  document.getElementById('btnPlay').onclick = () => {
+    unlockAudio();
+    const typed = (document.getElementById('welcomeNameInput').value || '').trim().slice(0, 18);
+    if (!state.profile) state.profile = { name: 'Chief', avatar: '🦊' };
+    if (typed) { state.profile.name = typed; saveState(); updateHUD(); }
+    document.getElementById('welcomeModal').classList.add('hidden');
+    sfx('upgrade');
+  };
   document.getElementById('btnTH').onclick = () => { unlockAudio(); openTHDrawer(); };
   document.getElementById('btnShop').onclick = () => { unlockAudio(); openShopDrawer(); };
   document.getElementById('btnTroops').onclick = () => { unlockAudio(); openTroopsDrawer(); };
@@ -3073,6 +3157,13 @@
     requestAnimationFrame(animate);
   });
 })();
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
 </script>
 </body>
 </html>
